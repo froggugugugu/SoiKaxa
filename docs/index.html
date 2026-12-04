@@ -130,6 +130,15 @@
   .specs div { padding: 12px 0; border-bottom: 1px dashed #4A4550; }
   .specs dt { font-size: .78rem; font-weight: 700; letter-spacing: .06em; color: var(--orange2); }
   .specs dd { margin: 2px 0 0; font-size: .95rem; }
+  .cadgrid img { aspect-ratio: 1280 / 880; object-fit: cover; }
+  .screws { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .screw { background: #2A2730; border-radius: 18px; padding: 16px; border-left: 6px solid var(--yellow); }
+  .screw .use { font-size: .78rem; font-weight: 700; letter-spacing: .06em; color: var(--orange2); }
+  .screw .size { display: block; margin: 2px 0 6px; font-size: 1.3rem; font-weight: 800; color: #fff; }
+  .screw .size small { font-size: .95rem; color: var(--yellow); margin-left: 6px; }
+  .screw p { margin: 0; font-size: .9rem; color: #E4DAD0; }
+  .screwnotes { margin: 16px 0 0; padding-left: 1.2em; font-size: .92rem; color: #E4DAD0; }
+  .screwnotes li { margin: 4px 0; }
   .casebox .status { margin: 26px 0 0; padding: 12px 16px; border-left: 6px solid var(--yellow); border-radius: 12px; background: #2A2730; font-size: .92rem; color: #E4DAD0; }
 
   footer { padding: 40px 0 60px; text-align: center; color: var(--ink2); font-size: .9rem; }
@@ -149,7 +158,7 @@
     .flow ol { grid-template-columns: 1fr 1fr; gap: 26px 14px; }
     .side { position: static; }
     .screens { grid-template-columns: 1fr; }
-    .cadgrid, .colorplan { grid-template-columns: 1fr; }
+    .cadgrid, .colorplan, .screws { grid-template-columns: 1fr; }
     .points, .specs { grid-template-columns: 1fr 1fr; }
     /* 部品の表は 1 部品 = 1 枚のカードに積む */
     .parts, .parts tbody, .parts tr, .parts td { display: block; width: 100%; }
@@ -347,88 +356,114 @@
     <div class="casebox">
       <span class="tag" style="background:transparent;color:var(--yellow);border-color:var(--yellow)">ケースの意匠</span>
       <h2>「音の箱」を、手のひらサイズの一枚板に</h2>
-      <p class="sub">SoiKaxa は、バスク語の soinu（音）と kaxa（箱）をもじった名前です。その名前どおり、Raspberry Pi と画面をぴったり包む小さな箱を、Autodesk Fusion で設計して 3D プリンタで作っています。下の 4 枚は、設計データ（v1.4）の Fusion の画面です。</p>
+      <p class="sub">SoiKaxa は、バスク語の soinu（音）と kaxa（箱）をもじった名前です。その名前どおり、Raspberry Pi と画面をぴったり包む小さな箱を、Autodesk Fusion で設計して 3D プリンタで作っています。下の 4 枚は設計データの Fusion の画面です。端子まわりの 1 枚が最新の v1.8、ほかの 3 枚はひとつ前の v1.7 です（v1.8 は奥行きが 4.2mm 細くなり、側面の開口が 4 つになりました。それ以外の形は同じです）。</p>
 
       <figure class="cad main">
-        <img src="img/case-top-iso.jpg" width="1280" height="880" loading="lazy" alt="Fusion で表示したケースを斜め上から見たところ。上面は大きな画面窓が占め、右端の帯に六角形のエンブレムと縦向きの SOIKAXA の文字。手前の側面に角の丸い開口が 3 つ、右の端面に横長の通気口が 4 本">
-        <figcaption><b>斜め上から</b> — 上面のほとんどが画面の窓。ロゴは右端の帯に 90° 寝かせて入れ、手前の側面には電源と映像の開口だけを並べました。</figcaption>
+        <img src="img/case-top-iso.jpg" width="1280" height="880" loading="lazy" alt="Fusion で表示したケースを斜め上から見たところ。上面は大きな画面窓が占め、右端の帯に六角形のエンブレムと縦向きの SOIKAXA の文字が彫り込まれている。上面にねじは見えない。手前の側面に角の丸い開口、右の端面に横長の通気口が 4 本">
+        <figcaption><b>斜め上から（v1.7）</b> — 上面のほとんどが画面の窓。ロゴは右端の帯に 90° 寝かせて彫り込みました。ねじは底面にまわしたので、上面には窓とロゴしかありません。</figcaption>
       </figure>
 
       <div class="cadgrid">
         <figure class="cad">
-          <img src="img/case-top.jpg" width="1280" height="880" loading="lazy" alt="ケースを真上から見たところ。画面窓の奥に、底面の斜め 45 度の通気スリット 4 本が見える。右端にロゴの帯">
-          <figcaption><b>真上</b> — 画面を入れる前なので、窓の奥に底面の斜めスリットが見えています。</figcaption>
+          <img src="img/case-ports.jpg" width="1280" height="800" loading="lazy" alt="ふたを外した本体を、端子のある側面から見たところ。浅く掘り下げた横長のパネルの中に、角の丸い開口が 4 つ並ぶ">
+          <figcaption><b>端子まわり（v1.8）</b> — 左から USB-C 電源、micro HDMI ×2、3.5mm 音声。まわりを 0.6mm 掘り下げて、L 字のプラグも奥まで刺さるようにしました。</figcaption>
         </figure>
         <figure class="cad">
-          <img src="img/case-hdmi-side.jpg" width="1280" height="880" loading="lazy" alt="ケースの長い側面。下半分に角の丸い開口が 3 つ、上半分に縦の細いスリットが 2 本ずつ 2 組。底には本体より小さい台座がのぞく">
-          <figcaption><b>側面</b> — 開口は USB-C 電源と micro HDMI ×2。上の縦スリットは、ふたを留める板バネの爪です。</figcaption>
+          <img src="img/case-lid-underside.jpg" width="1280" height="880" loading="lazy" alt="ふたを裏から見たところ。画面窓のある枠の四隅から、ねじ穴のあいた細い柱が 4 本下りている">
+          <figcaption><b>ふたの裏（v1.7）</b> — 四隅から下りる 4 本の柱が、ねじの受けです。底面から入れたねじがここに届きます。</figcaption>
         </figure>
         <figure class="cad">
-          <img src="img/case-bottom.jpg" width="1280" height="880" loading="lazy" alt="ケースを下から見たところ。本体よりひと回り小さい台座が付き、斜めのスリット 3 本、丸いくぼみ 4 つ、L 字の切り欠き 2 つがある">
-          <figcaption><b>底面</b> — ひと回り小さい台座。斜めスリット、ゴム足のくぼみ、ケーブルを留める L 字フック。</figcaption>
+          <img src="img/case-bottom.jpg" width="1280" height="880" loading="lazy" alt="ケースを下から見たところ。本体の四隅にねじ穴。本体よりひと回り小さい台座が付き、斜めのスリット 3 本、丸いくぼみ 4 つ、L 字の切り欠き 2 つがある">
+          <figcaption><b>底面（v1.7）</b> — 四隅の穴がふたを留めるねじ。ひと回り小さい台座に、斜めスリット、ゴム足のくぼみ、ケーブルを留める L 字フック。</figcaption>
         </figure>
       </div>
 
       <h3 class="sec">形にこめたこと</h3>
       <div class="points">
-        <div class="point"><b>上面は一枚板に</b><p>細いベゼルと外周の面取りで、画面とふたがひと続きの板に見えるように。ねじは外から見えない場所に収めました。</p></div>
-        <div class="point"><b>音と回路のエンブレム</b><p>六角形の中に音の波を表す 3 本のバー。そこから回路のような線が文字へ伸び、最後は点で終わります。高さ 0.5mm の浮き彫りです。</p></div>
-        <div class="point"><b>斜め 45° をくり返す</b><p>底面と台座の通気スリットは、どちらも 45° の平行四辺形。ファンなしで、底から吸って端面のすき間へ抜く風の道が、そのまま模様になります。</p></div>
+        <div class="point"><b>上面は一枚板に</b><p>細いベゼルと外周の面取りで、画面とふたがひと続きの板に見えるように。ふたのねじは底面から締めるので、上面には穴がひとつもありません。</p></div>
+        <div class="point"><b>音と回路のエンブレム</b><p>六角形の中に音の波を表す 3 本のバー。そこから回路のような線が文字へ伸び、最後は点で終わります。深さ 0.5mm の彫り込みです。</p></div>
+        <div class="point"><b>斜め 45° をくり返す</b><p>底面と台座の通気スリットは、どちらも 45° の平行四辺形。ファンなしで、底から吸って端面の通気口へ抜く風の道が、そのまま模様になります。</p></div>
         <div class="point"><b>本体を浮かせる台座</b><p>台座を本体より小さくして、テーブルから少し浮いて見えるように。台座は電源ケーブルを巻いてしまう芯も兼ねています。</p></div>
-        <div class="point"><b>道具なしで開け閉め</b><p>ふたは 4 か所の板バネ爪でカチッと留まります。画面は、溝に差し込む 4 つの受けクリップが下から支えます。</p></div>
-        <div class="point"><b>穴は必要なぶんだけ</b><p>音は Bluetooth で出すので、開口は電源と映像だけ。使わない端子は塞いで、箱としての面をすっきり残しました。</p></div>
+        <div class="point"><b>ふたは底からねじ 4 本</b><p>はじめは爪でカチッと留める形でしたが、印刷の精度でふたが少し浮きました。そこで、ふたの柱に底面から短いねじを入れる形に変えています。</p></div>
+        <div class="point"><b>基板ぎりぎりまで細く</b><p>奥行きは基板の幅に片側 0.4mm を足しただけ。端子は壁の穴を通って外面まで出るので、太いプラグでも壁に当たりません。</p></div>
       </div>
 
       <h3 class="sec">仕上がりの配色</h3>
       <div class="colorplan">
-        <svg viewBox="-54 -38 108 132" role="img" aria-labelledby="colT">
-          <title id="colT">仕上がりの配色イメージ。上は真上から、下は側面から見た図。本体は黒で、ロゴ・ふたの合わせ目の線・台座がオレンジ</title>
-          <!-- 上面 -->
-          <rect x="-48.75" y="-33.5" width="97.5" height="67" rx="5" fill="#1C1A1F" stroke="#2B2420" stroke-width=".6"/>
-          <rect x="-40.75" y="-27.55" width="76.52" height="51.1" rx="1" fill="#0B0F14"/>
-          <g class="spin"><circle cx="-21" cy="-2" r="16" fill="#FF6A13"/><circle cx="-21" cy="-2" r="16" fill="none" stroke="#5DCAA5" stroke-width=".9"/><path d="M-32.5 -11.5 a16 16 0 0 1 13 -6.4" fill="none" stroke="#ED93B1" stroke-width="1.3" stroke-linecap="round"/><circle cx="-21" cy="-2" r="1.8" fill="#0B0F14"/></g>
-          <rect x="2" y="-20" width="27" height="3.2" rx="1.4" fill="#C9D1D9"/><rect x="2" y="-14" width="18" height="2.2" rx="1" fill="#7D8590"/>
-          <rect x="2" y="2" width="15" height="15" fill="#fff"/>
-          <path d="M3.6 3.6h4v4h-4zM11.4 3.6h4v4h-4zM3.6 11.4h4v4h-4zM9 9h2.4v2.4H9zM12.4 12.4h2.6v2.6h-2.6z" fill="#0B0F14"/>
+        <svg viewBox="-54.75 -36 111 128" role="img" aria-labelledby="colT">
+          <title id="colT">仕上がりの配色イメージ。上は真上から、下は端子のある側面から見た図。本体は黒で、ロゴ・ふたの合わせ目の線・台座がオレンジ</title>
+          <!-- 上面（101 × 62.8） -->
+          <rect x="-49.75" y="-31.4" width="101" height="62.8" rx="5" fill="#1C1A1F" stroke="#2B2420" stroke-width=".6"/>
+          <rect x="-40.75" y="-25.55" width="76.52" height="51.1" rx="1" fill="#0B0F14"/>
+          <g class="spin"><circle cx="-21" cy="0" r="16" fill="#FF6A13"/><circle cx="-21" cy="0" r="16" fill="none" stroke="#5DCAA5" stroke-width=".9"/><path d="M-32.5 -9.5 a16 16 0 0 1 13 -6.4" fill="none" stroke="#ED93B1" stroke-width="1.3" stroke-linecap="round"/><circle cx="-21" cy="0" r="1.8" fill="#0B0F14"/></g>
+          <rect x="2" y="-18" width="27" height="3.2" rx="1.4" fill="#C9D1D9"/><rect x="2" y="-12" width="18" height="2.2" rx="1" fill="#7D8590"/>
+          <rect x="2" y="4" width="15" height="15" fill="#fff"/>
+          <path d="M3.6 5.6h4v4h-4zM11.4 5.6h4v4h-4zM3.6 13.4h4v4h-4zM9 11h2.4v2.4H9zM12.4 14.4h2.6v2.6h-2.6z" fill="#0B0F14"/>
           <g fill="none" stroke="#FF6A13" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="42,-25.6 45.98,-23.3 45.98,-18.7 42,-16.4 38.02,-18.7 38.02,-23.3" stroke-width=".9"/>
-            <path d="M40.3 -22.2v2.4M42 -23.2v4.4M43.7 -22.2v2.4" stroke-width=".9"/>
-            <path d="M42 -16.4v3M40.4 -13.4h3.2" stroke-width=".8"/>
+            <polygon points="43.5,-25.2 47.14,-23.1 47.14,-18.9 43.5,-16.8 39.86,-18.9 39.86,-23.1" stroke-width=".9"/>
+            <path d="M41.8 -22.2v2.4M43.5 -23.2v4.4M45.2 -22.2v2.4" stroke-width=".9"/>
+            <path d="M43.5 -17.3v4.7" stroke-width=".8"/>
           </g>
-          <text transform="translate(44.75 25) rotate(-90)" font-size="7.4" font-weight="800" fill="#FF6A13" textLength="37" lengthAdjust="spacingAndGlyphs" font-family="Avenir Next, Avenir, Helvetica Neue, Arial, sans-serif">SOIKAXA</text>
-          <circle cx="42" cy="29" r="1.1" fill="#FF6A13"/>
-          <!-- 側面（電源・映像の開口がある側） -->
+          <text transform="translate(46.25 25) rotate(-90)" font-size="7.4" font-weight="800" fill="#FF6A13" textLength="37" lengthAdjust="spacingAndGlyphs" font-family="Avenir Next, Avenir, Helvetica Neue, Arial, sans-serif">SOIKAXA</text>
+          <circle cx="43.5" cy="26.6" r="1.1" fill="#FF6A13"/>
+          <!-- 側面（端子の開口がある側。高さ 30.8、台座 7） -->
           <g transform="translate(0 84)">
             <rect x="-26" y="0" width="52" height="5.4" fill="#D9560B"/>
             <rect x="-40" y="5" width="80" height="2" rx=".8" fill="#FF6A13"/>
-            <rect x="-48.75" y="-30.8" width="97.5" height="30.8" rx="1.2" fill="#1C1A1F" stroke="#2B2420" stroke-width=".6"/>
-            <rect x="37" y="-31.3" width="10" height=".7" fill="#FF6A13"/>
-            <path d="M-48.75 -19.5h97.5" stroke="#FF6A13" stroke-width=".9"/>
-            <path d="M-29.5 -26.5v6.4M-20.5 -26.5v6.4M20.5 -26.5v6.4M29.5 -26.5v6.4" stroke="#000" stroke-width=".9"/>
+            <rect x="-49.75" y="-30.8" width="101" height="30.8" rx="1.2" fill="#1C1A1F" stroke="#2B2420" stroke-width=".6"/>
+            <path d="M-49.75 -19.5h101" stroke="#FF6A13" stroke-width=".9"/>
+            <rect x="-45" y="-13.5" width="62" height="10.5" rx=".6" fill="#141216" stroke="#2B2420" stroke-width=".4"/>
             <rect x="-38.3" y="-11.85" width="13" height="7.5" rx="2" fill="#0B0F14"/>
             <rect x="-22.5" y="-11.75" width="11" height="7.5" rx="2" fill="#0B0F14"/>
             <rect x="-9" y="-11.75" width="11" height="7.5" rx="2" fill="#0B0F14"/>
+            <rect x="6.5" y="-13" width="9" height="8.65" rx="2" fill="#0B0F14"/>
           </g>
         </svg>
         <div>
           <p class="sub" style="margin:0">黒い箱に、オレンジを 3 か所だけ。テスト印刷は黒一色で、形が固まったら 2 色で仕上げます。図は設計の寸法どおりに描いた配色のイメージです。</p>
           <ul class="chips">
             <li><i style="background:#1C1A1F"></i><span><b>黒（マットな PLA）</b> — 本体とふた。画面の黒とつながって、表示だけが浮かびます。</span></li>
-            <li><i style="background:#FF6A13"></i><span><b>オレンジ</b> — ロゴ、ふたの合わせ目の細い線、台座。画面の中のレコードと同じ色です。</span></li>
+            <li><i style="background:#FF6A13"></i><span><b>オレンジ</b> — 彫り込んだロゴ、ふたの合わせ目の細い線、台座。画面の中のレコードと同じ色です。</span></li>
           </ul>
         </div>
       </div>
 
       <h3 class="sec">大きさと作り</h3>
       <dl class="specs">
-        <div><dt>外形</dt><dd>97.5 × 67 × 31.3 mm<br>（台座込みの高さ 38.3 mm）</dd></div>
+        <div><dt>外形</dt><dd>101 × 62.8 × 30.8 mm<br>（台座込みの高さ 37.8 mm）</dd></div>
         <div><dt>パーツ</dt><dd>本体・ふた・台座 ＋ 受けクリップ 4 個</dd></div>
         <div><dt>素材</dt><dd>PLA（黒 ＋ オレンジ）</dd></div>
         <div><dt>冷却</dt><dd>ファンなし。通気スリットとヒートシンク</dd></div>
-        <div><dt>開口</dt><dd>USB-C 電源、micro HDMI ×2</dd></div>
+        <div><dt>開口</dt><dd>USB-C 電源、micro HDMI ×2、3.5mm 音声</dd></div>
         <div><dt>設計・印刷</dt><dd>Autodesk Fusion ／ Bambu Lab X2D</dd></div>
       </dl>
-      <p class="status">ケースは v1.4 をテスト印刷しているところです。ロゴの書体はテスト用の仮のもので、仕上げで差し替えます。ケーブルまわり（USB-C の開口、台座のフック）の寸法も、実物を測ってから調整します。</p>
+
+      <h3 class="sec" id="screws">使うねじ</h3>
+      <p class="sub" style="margin:0 0 16px">ねじはすべて M2.5 のなべ小ねじ（プラス）で、合わせて 10 本。ナットは使わず、ケースの下穴に直接ねじ込みます。</p>
+      <div class="screws">
+        <div class="screw">
+          <span class="use">ふたと本体</span>
+          <span class="size">M2.5 × 12mm<small>× 4 本</small></span>
+          <p>底面の四隅から入れ、ふたの柱に留めます。10mm でも可。14mm 以上は穴の底に当たります。</p>
+        </div>
+        <div class="screw">
+          <span class="use">Raspberry Pi ＋ ヒートシンク</span>
+          <span class="size">M2.5 × 12mm<small>× 4 本</small></span>
+          <p>厚さ 7mm のヒートシンクごと本体に留めます。使えるのは 11〜12mm。ヒートシンク付属のねじが 12mm あれば、それで足ります。</p>
+        </div>
+        <div class="screw">
+          <span class="use">台座</span>
+          <span class="size">M2.5 × 8mm<small>× 2 本</small></span>
+          <p>台座の底から本体に留めます。長さは 8mm ちょうど（長いと基板の裏に近づきます）。φ2.6 × 8mm のタッピンねじでも可。</p>
+        </div>
+      </div>
+      <ul class="screwnotes">
+        <li>頭の直径は 5.0mm 以下のものを。頭は深さ 2.5〜4.5mm のくぼみに沈むので、底面から出っぱりません。</li>
+        <li>材質はステンレスでも鉄（ユニクロ）でも構いません。樹脂にねじ山を切りながら入るので、止まったところで軽く締めます。</li>
+        <li>ねじのほかに、ゴム足 φ8mm × 4 個（台座の底）と、厚さ 0.5mm のシリコンか EVA のパッド小片 × 4 枚（画面を受けるクリップの上）を使います。</li>
+      </ul>
+
+      <p class="status">ケースは v1.8 までテスト印刷で調整してきました。ロゴの書体はテスト用の仮のもので、仕上げで差し替えます。ケーブルまわり（USB-C の開口、台座のフック）の寸法も、実物を測ってから調整します。</p>
     </div>
   </div>
 </section>
@@ -469,7 +504,7 @@
         </tr>
         <tr>
           <td>ケース（任意）</td>
-          <td class="why">なくても動きます。3D プリンタで作るオリジナルケースを、いまテスト印刷で調整中です。</td>
+          <td class="why">なくても動きます。3D プリンタで作るオリジナルケースを、いまテスト印刷で調整中です。組み立てには <a href="#screws">M2.5 のねじ 10 本</a>を使います。</td>
           <td><a class="shop" href="#case">ケースの意匠を見る</a></td>
         </tr>
       </tbody>
