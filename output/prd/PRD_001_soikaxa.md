@@ -2,7 +2,7 @@
 
 - 版: 1.0（2026-11-21、PJM 自律モード生成）
 - 一次情報: `input/soikaxa/docs/PRD.md`（v4.1）、`input/soikaxa/docs/DECISIONS.md`（D-01〜D-16）、`input/soikaxa/HANDOFF.md`、`input/soikaxa/CLAUDE.md`、`input/SOIKAXA.md`（ケース v0.6）
-- 本書は一次情報を仕様駆動の受け入れ基準へ展開したもの。矛盾時は一次情報 PRD v4.1 を正とする（ケースのみ SOIKAXA.md v0.6 を正）
+- 本書は一次情報を仕様駆動の受け入れ基準へ展開したもの。矛盾時は一次情報 PRD v4.1 を正とする（ケースのみ `case/DESIGN.md` を正。2026-12-05 時点 v1.8.2。`input/SOIKAXA.md` v0.6 は旧版の記録）
 
 ---
 
@@ -33,7 +33,7 @@
 
 ### ケース仕様の更新（一次情報間の差分）
 
-一次情報 PRD v4.1 §11（PETG、ヒートセットインサート ×4、外寸 95×65×30）は `input/SOIKAXA.md` v0.6（2026-11-21）で置換された: 黒 PLA + オレンジ PLA、スナップ爪 ×4、本体 約 93×61×30（台座込み全高 約 37）、ファンなし・底面 45° スリット吸気、開口は USB-C と microSD のみ、70℃超が続く場合はボトムのみ PETG で再印刷。ソフトへの影響は「温度ログ（`vcgencmd measure_temp`）をヘルスチェックに含める」のみ。
+一次情報 PRD v4.1 §11（PETG、ヒートセットインサート ×4、外寸 95×65×30）は `input/SOIKAXA.md` v0.6（2026-11-21）で置換された: 黒 PLA + オレンジ PLA、スナップ爪 ×4、本体 約 93×61×30（台座込み全高 約 37）、ファンなし・底面 45° スリット吸気、開口は USB-C と microSD のみ、70℃超が続く場合はボトムのみ PETG で再印刷。その後の現行仕様は `case/DESIGN.md`（v1.8.2: 外形 101 × 62.8 × 30.8、蓋は底面から M2.5 × 12 のねじ 4 本、開口は USB-C・micro HDMI ×2・3.5mm 音声、microSD の開口なし）。ソフトへの影響は「温度ログ（`vcgencmd measure_temp`）をヘルスチェックに含める」のみ。
 
 ---
 

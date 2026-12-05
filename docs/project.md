@@ -2,7 +2,7 @@
 
 ## 概要
 
-SoiKaxa（ソイカシャ）— Raspberry Pi 4B 単体で動く Bluetooth 音楽プレーヤー。端末 AP + キャプティブポータルでスマホから操作し、3.5 インチ SPI LCD に曲名とゲスト用 QR を表示する。仕様の正は `docs/PRD.md`（一次）と `output/prd/PRD_001_soikaxa.md`（受け入れ基準）。ケースは `input/SOIKAXA.md` v0.6。
+SoiKaxa（ソイカシャ）— Raspberry Pi 4B 単体で動く Bluetooth 音楽プレーヤー。端末 AP + キャプティブポータルでスマホから操作し、3.5 インチ SPI LCD に曲名とゲスト用 QR を表示する。仕様の正は `docs/PRD.md`（一次）と `output/prd/PRD_001_soikaxa.md`（受け入れ基準）。ケースは `case/README.md`（設計は `case/DESIGN.md`、v1.8.2）。`input/SOIKAXA.md` v0.6 は旧版の記録。
 
 ## コマンド
 

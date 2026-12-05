@@ -356,7 +356,7 @@
     <div class="casebox">
       <span class="tag" style="background:transparent;color:var(--yellow);border-color:var(--yellow)">ケースの意匠</span>
       <h2>「音の箱」を、手のひらサイズの一枚板に</h2>
-      <p class="sub">SoiKaxa は、バスク語の soinu（音）と kaxa（箱）をもじった名前です。その名前どおり、Raspberry Pi と画面をぴったり包む小さな箱を、Autodesk Fusion で設計して 3D プリンタで作っています。下の 4 枚は設計データの Fusion の画面です。端子まわりの 1 枚が最新の v1.8、ほかの 3 枚はひとつ前の v1.7 です（v1.8 は奥行きが 4.2mm 細くなり、側面の開口が 4 つになりました。それ以外の形は同じです）。</p>
+      <p class="sub">SoiKaxa は、バスク語の soinu（音）と kaxa（箱）をもじった名前です。その名前どおり、Raspberry Pi と画面をぴったり包む小さな箱を、Autodesk Fusion で設計して 3D プリンタで作っています。下の 4 枚は設計データの Fusion の画面です。端子まわりの 1 枚が v1.8、ほかの 3 枚はその前の v1.7 です（v1.8 で奥行きが 4.2mm 細くなり、側面の開口が 4 つになりました。最新の v1.8.2 では、ふたの柱の付け根を補強しています。それ以外の形は同じです）。</p>
 
       <figure class="cad main">
         <img src="img/case-top-iso.jpg" width="1280" height="880" loading="lazy" alt="Fusion で表示したケースを斜め上から見たところ。上面は大きな画面窓が占め、右端の帯に六角形のエンブレムと縦向きの SOIKAXA の文字が彫り込まれている。上面にねじは見えない。手前の側面に角の丸い開口、右の端面に横長の通気口が 4 本">
@@ -401,10 +401,10 @@
           <path d="M3.6 5.6h4v4h-4zM11.4 5.6h4v4h-4zM3.6 13.4h4v4h-4zM9 11h2.4v2.4H9zM12.4 14.4h2.6v2.6h-2.6z" fill="#0B0F14"/>
           <g fill="none" stroke="#FF6A13" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="43.5,-25.2 47.14,-23.1 47.14,-18.9 43.5,-16.8 39.86,-18.9 39.86,-23.1" stroke-width=".9"/>
-            <path d="M41.8 -22.2v2.4M43.5 -23.2v4.4M45.2 -22.2v2.4" stroke-width=".9"/>
+            <path d="M41.9 -22v2M43.5 -22.8v3.6M45.1 -22v2" stroke-width=".8"/>
             <path d="M43.5 -17.3v4.7" stroke-width=".8"/>
           </g>
-          <text transform="translate(46.25 25) rotate(-90)" font-size="7.4" font-weight="800" fill="#FF6A13" textLength="37" lengthAdjust="spacingAndGlyphs" font-family="Avenir Next, Avenir, Helvetica Neue, Arial, sans-serif">SOIKAXA</text>
+          <text transform="translate(46.25 24.8) rotate(-90)" font-size="7.4" font-weight="800" fill="#FF6A13" textLength="38.8" lengthAdjust="spacingAndGlyphs" font-family="Avenir Next, Avenir, Helvetica Neue, Arial, sans-serif">SOIKAXA</text>
           <circle cx="43.5" cy="26.6" r="1.1" fill="#FF6A13"/>
           <!-- 側面（端子の開口がある側。高さ 30.8、台座 7） -->
           <g transform="translate(0 84)">
@@ -412,7 +412,7 @@
             <rect x="-40" y="5" width="80" height="2" rx=".8" fill="#FF6A13"/>
             <rect x="-49.75" y="-30.8" width="101" height="30.8" rx="1.2" fill="#1C1A1F" stroke="#2B2420" stroke-width=".6"/>
             <path d="M-49.75 -19.5h101" stroke="#FF6A13" stroke-width=".9"/>
-            <rect x="-45" y="-13.5" width="62" height="10.5" rx=".6" fill="#141216" stroke="#2B2420" stroke-width=".4"/>
+            <rect x="-45" y="-13.5" width="62" height="10.5" rx="1.5" fill="#141216" stroke="#2B2420" stroke-width=".4"/>
             <rect x="-38.3" y="-11.85" width="13" height="7.5" rx="2" fill="#0B0F14"/>
             <rect x="-22.5" y="-11.75" width="11" height="7.5" rx="2" fill="#0B0F14"/>
             <rect x="-9" y="-11.75" width="11" height="7.5" rx="2" fill="#0B0F14"/>
@@ -444,12 +444,12 @@
         <div class="screw">
           <span class="use">ふたと本体</span>
           <span class="size">M2.5 × 12mm<small>× 4 本</small></span>
-          <p>底面の四隅から入れ、ふたの柱に留めます。10mm でも可。14mm 以上は穴の底に当たります。</p>
+          <p>底面の四隅から入れ、ふたの柱に留めます。10mm でも可。14mm 以上は穴の底に当たります。頭が当たったら止めます（締めすぎると柱が割れます）。</p>
         </div>
         <div class="screw">
           <span class="use">Raspberry Pi ＋ ヒートシンク</span>
           <span class="size">M2.5 × 12mm<small>× 4 本</small></span>
-          <p>厚さ 7mm のヒートシンクごと本体に留めます。使えるのは 11〜12mm。ヒートシンク付属のねじが 12mm あれば、それで足ります。</p>
+          <p>基板の穴にねじで留めるタイプのヒートシンク（穴のところの厚さ 7mm）ごと、本体に留めます。使えるのは 11〜12mm。貼るだけのヒートシンクなら基板だけを留めるので、M2.5 × 5mm にします。</p>
         </div>
         <div class="screw">
           <span class="use">台座</span>
@@ -463,7 +463,7 @@
         <li>ねじのほかに、ゴム足 φ8mm × 4 個（台座の底）と、厚さ 0.5mm のシリコンか EVA のパッド小片 × 4 枚（画面を受けるクリップの上）を使います。</li>
       </ul>
 
-      <p class="status">ケースは v1.8 までテスト印刷で調整してきました。ロゴの書体はテスト用の仮のもので、仕上げで差し替えます。ケーブルまわり（USB-C の開口、台座のフック）の寸法も、実物を測ってから調整します。</p>
+      <p class="status">ケースは v1.8.2 までテスト印刷で調整してきました。ロゴの書体はテスト用の仮のもので、仕上げで差し替えます。ケーブルまわり（USB-C の開口、台座のフック）の寸法も、実物を測ってから調整します。</p>
     </div>
   </div>
 </section>
@@ -581,7 +581,7 @@
         <rect x="152" y="66" width="62" height="32" rx="6" fill="none" stroke="#5DCAA5" stroke-width="2"/>
         <text x="183" y="87" font-size="10" fill="#5DCAA5" text-anchor="middle">レコード</text>
       </svg>
-      <p class="muted" style="margin:8px 0 0">本体の画面を軽くタップで再生/停止、1.5 秒長押しで次の曲。右下のボタンで「レコード → リスト → 自動」と表示が変わります。</p>
+      <p class="muted" style="margin:8px 0 0">本体の画面を 0.3 秒ほど押して離すと再生/停止、1.5 秒長押しで次の曲。右下のボタンで「レコード → リスト → 自動」と表示が変わります。</p>
     </aside>
   </div>
 </section>
