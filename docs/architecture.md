@@ -43,7 +43,7 @@ flowchart LR
 
 | レイヤー | モジュール |
 | -------- | ---------- |
-| プレゼンテーション | `web/`, `lcd/`, `touch.py` |
+| プレゼンテーション | `web/`, `lcd/`, `touch.py`, `mediakeys.py` |
 | アプリケーション | `daemon.py`（`PlayerService`）, `bootstrap.py` |
 | ドメイン（I/O なし） | `queue.py`, `state.py`, `adapters/base.py` |
 | インフラ | `player.py`, `net.py`, `bt.py`, `portal.py`, `config.py`, `auth.py`, `health.py`, `upgrade.py`, `watchdog.py`, `runner.py`, `adapters/local_mp3.py`, `adapters/registry.py` |
@@ -57,7 +57,7 @@ core/soikaxa/            # コアパッケージ（音源を知らない）
 ├── adapters/            # 4 関数 I/F、AuthCapable、registry、ローカル MP3
 ├── lcd/                 # 画面描画・回転レコード・RGB565・LcdController
 ├── web/                 # FastAPI と static/（index.html, jsQR.js）
-└── *.py                 # runner/config/auth/state/queue/player/net/bt/portal/touch/health/watchdog/daemon/bootstrap/fakes
+└── *.py                 # runner/config/auth/state/queue/player/net/bt/portal/touch/mediakeys/health/upgrade/watchdog/daemon/bootstrap/fakes
 adapters/soikaxa-adapter-ytmusic/  # 音源アダプタ（将来は別リポジトリ）
 scripts/                 # deploy（Mac→Pi）/ install（Pi で一括）/ upgrade（ソフトウェア更新）/ 01_setup / 02_verify / 03_install / 04_report / update_ytdlp / check_deps
 systemd/                 # soikaxa@, soikaxa-uap0, soikaxa-update@(.timer), soikaxa-upgrade@（root・手動起動）, soikaxa-health@(.timer), polkit
@@ -78,6 +78,8 @@ tests/                   # コアのテスト
 | `tests/test_daemon.py` | PlayerService（連続再生・キュー優先・スキップ・フォールバック・先読み） |
 | `tests/test_controller_bootstrap.py` | LcdController、起動ヘルパ |
 | `tests/test_web.py` | API の権限・CSRF・PIN ロック・上限・ポータル |
+| `tests/test_mediakeys.py` | スピーカーのボタン（AVRCP の入力デバイス） |
+| `tests/test_upgrade.py` | ソフトウェア更新（リリース確認・状態の読み取り） |
 | `tests/test_deps.py` | 依存方向、base.py 無変更 |
 | `adapters/soikaxa-adapter-ytmusic/tests/test_ytmusic.py` | ytmusic アダプタ（ytmusicapi / yt-dlp を Mock） |
 

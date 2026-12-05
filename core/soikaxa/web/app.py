@@ -330,7 +330,7 @@ def create_app(ctx: AppContext) -> FastAPI:
             raise _err(404, "not_found", "検索結果から選んでください")
         st = store.load()
         if body.play_next and not st.allow_play_next and not owner:
-            raise _err(403, "play_next_disabled", "「この次に流す」は停止中です")
+            raise _err(403, "play_next_disabled", "「次に流す」は停止中です")
         gid = None if owner else (guest_id(request) or "anonymous")
         try:
             item = svc.enqueue(
