@@ -26,7 +26,7 @@ sudo -u "$USER_NAME" mkdir -p "$HOME_DIR/soikaxa"
 sudo -u "$USER_NAME" python3 -m venv "$VENV"
 sudo -u "$USER_NAME" "$VENV/bin/pip" install --upgrade pip
 sudo -u "$USER_NAME" "$VENV/bin/pip" install \
-  yt-dlp ytmusicapi fastapi "uvicorn[standard]" qrcode pillow python-mpv-jsonipc gpiozero
+  yt-dlp ytmusicapi fastapi "uvicorn[standard]" qrcode pillow
 # mpv から yt-dlp を見つけられるよう PATH に出す
 ln -sf "$VENV/bin/yt-dlp" /usr/local/bin/yt-dlp
 

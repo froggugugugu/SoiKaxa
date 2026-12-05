@@ -38,7 +38,7 @@ exclude_also = ["if __name__ == .__main__.:", "pragma: no cover", "raise NotImpl
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = ["input", ".claude", ".agents", ".codex", "core/soikaxa/adapters/base.py", "core/soikaxa/adapters/local_mp3.py"]
+extend-exclude = ["input", "case", ".claude", ".agents", ".codex", "core/soikaxa/adapters/base.py", "core/soikaxa/adapters/local_mp3.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]

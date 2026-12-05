@@ -101,7 +101,7 @@ fi
 APPLIED=1
 rsync -ac --delete --exclude .venv \
   --exclude .git --exclude .github --exclude .claude --exclude .agents --exclude .codex \
-  --exclude input --exclude output --exclude testreport \
+  --exclude input --exclude output --exclude testreport --exclude case \
   "$WORK/src/" "$ROOT/"
 chown -R "$USER_NAME:$USER_NAME" "$ROOT" "$PREV"
 install_tree

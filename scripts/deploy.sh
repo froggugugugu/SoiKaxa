@@ -25,6 +25,7 @@ echo "== コードを送る（$PI:~/soikaxa） =="
 rsync -a --delete \
   --exclude .venv --exclude .git --exclude .data --exclude testreport \
   --exclude input --exclude output --exclude .claude --exclude .agents --exclude .codex \
+  --exclude case --exclude .playwright-mcp \
   --exclude __pycache__ --exclude .DS_Store --exclude .pytest_cache --exclude .mypy_cache --exclude .ruff_cache \
   ./ "$PI":soikaxa/
 
