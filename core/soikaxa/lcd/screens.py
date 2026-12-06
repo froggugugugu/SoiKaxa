@@ -12,7 +12,29 @@ from .theme import BG, CYAN, FG, HEIGHT, MAGENTA, MUTED, WIDTH, Font, font
 
 RECORD_MARGIN = 20  # レコードの左・右（右列との間）・下の余白
 RECORD_XY = (RECORD_MARGIN, HEIGHT - DIAMETER - RECORD_MARGIN)  # 上に空いた所へ時刻を出す
-CLOCK_SIZE = 56
+# 時刻は 7 セグメント風に自前で描く（フォントに頼らないので、どの環境でも同じ形になる）
+CLOCK_DIGIT = (28, 56)  # 1 桁の幅と高さ
+CLOCK_STROKE = 5  # セグメントの太さ
+CLOCK_GAP = 11  # 桁の間
+CLOCK_COLON = 8  # コロンの幅
+CLOCK_OFF = (0x12, 0x18, 0x1F)  # 消えているセグメント（背景よりわずかに明るい）
+#   a
+#  f b
+#   g
+#  e c
+#   d
+SEGMENTS = {
+    "0": "abcdef",
+    "1": "bc",
+    "2": "abged",
+    "3": "abgcd",
+    "4": "fgbc",
+    "5": "afgcd",
+    "6": "afgecd",
+    "7": "abc",
+    "8": "abcdefg",
+    "9": "abcdfg",
+}
 
 
 LIST_BOX = (0, 0, 230, HEIGHT)  # リスト表示で使う左側の領域（レコードの場所を含む）
@@ -189,7 +211,7 @@ def render_now_playing(view: NowPlayingView, disc: Image.Image | None = None) ->
         if view.clock:
             # レコードの上の空きの中央（左右はレコードの中心）
             center = (RECORD_XY[0] + DIAMETER // 2, RECORD_XY[1] // 2)
-            d.text(center, view.clock, font=font(CLOCK_SIZE), fill=FG, anchor="mm")
+            draw_clock(d, view.clock, center)
     else:
         _draw_queue(d, view.queue_rows)
     x, w = 240, WIDTH - 250
@@ -224,6 +246,57 @@ def render_now_playing(view: NowPlayingView, disc: Image.Image | None = None) ->
         d.text((x + 150, ty + 34), "5 秒待つ", font=font(14), fill=MUTED)
     _draw_mode_button(d, view.mode)
     return img
+
+
+def _segment(horizontal: bool, x: int, y: int, length: int) -> list[tuple[int, int]]:
+    """両端をとがらせた 1 本。(x, y) は左端（横）か上端（縦）の先。"""
+    h = CLOCK_STROKE // 2
+    if horizontal:
+        return [
+            (x, y),
+            (x + h, y - h),
+            (x + length - h, y - h),
+            (x + length, y),
+            (x + length - h, y + h),
+            (x + h, y + h),
+        ]
+    return [
+        (x, y),
+        (x + h, y + h),
+        (x + h, y + length - h),
+        (x, y + length),
+        (x - h, y + length - h),
+        (x - h, y + h),
+    ]
+
+
+def draw_clock(d: ImageDraw.ImageDraw, text: str, center: tuple[int, int]) -> None:
+    """ "21:05" を 7 セグメント風に描く。消えているセグメントも薄く見せる。"""
+    w, h = CLOCK_DIGIT
+    widths = [CLOCK_COLON if ch == ":" else w for ch in text]
+    x = center[0] - (sum(widths) + CLOCK_GAP * (len(text) - 1)) // 2
+    top = center[1] - h // 2
+    s, mid, pad = CLOCK_STROKE // 2, h // 2, 1  # pad: セグメント同士のすき間
+    for ch, cw in zip(text, widths, strict=True):
+        if ch == ":":
+            cx = x + cw // 2
+            for cy in (top + h // 3, top + h - h // 3):
+                d.rectangle([cx - s, cy - s, cx + s, cy + s], fill=CYAN)
+        else:
+            x0, x1, y0, y1, ym = x + s, x + cw - s, top + s, top + h - s, top + mid
+            shapes = {
+                "a": _segment(True, x0 + pad, y0, x1 - x0 - 2 * pad),
+                "g": _segment(True, x0 + pad, ym, x1 - x0 - 2 * pad),
+                "d": _segment(True, x0 + pad, y1, x1 - x0 - 2 * pad),
+                "f": _segment(False, x0, y0 + pad, ym - y0 - 2 * pad),
+                "b": _segment(False, x1, y0 + pad, ym - y0 - 2 * pad),
+                "e": _segment(False, x0, ym + pad, y1 - ym - 2 * pad),
+                "c": _segment(False, x1, ym + pad, y1 - ym - 2 * pad),
+            }
+            lit = SEGMENTS.get(ch, "")
+            for name, shape in shapes.items():
+                d.polygon(shape, fill=CYAN if name in lit else CLOCK_OFF)
+        x += cw + CLOCK_GAP
 
 
 def _draw_mode_button(d: ImageDraw.ImageDraw, mode: str) -> None:
