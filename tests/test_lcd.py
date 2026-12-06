@@ -243,3 +243,28 @@ def test_artist_line_scrolls_like_title():
 
 def test_title_and_artist_strips_do_not_overlap():
     assert screens.TITLE.box[3] <= screens.ARTIST.box[1]
+
+
+def test_record_has_equal_margins_left_right_bottom():
+    x, y = screens.RECORD_XY
+    m = screens.RECORD_MARGIN
+    assert x == m  # 左
+    assert screens.TITLE.box[0] - (x + record.DIAMETER) == m  # 右（右列との間）
+    assert 320 - (y + record.DIAMETER) == m  # 下
+
+
+def test_clock_is_drawn_above_record_only_in_disc_mode():
+    base = screens.NowPlayingView(title="曲")
+    box = (0, 0, 230, screens.RECORD_XY[1])  # レコードの上の空き
+    without = screens.render_now_playing(base)
+    with_clock = screens.render_now_playing(replace(base, clock="21:05"))
+    assert with_clock.crop(box).tobytes() != without.crop(box).tobytes()
+    # 時刻は左上の領域だけ。ほかは変わらない
+    for rest in ((0, box[3], 480, 320), (240, 0, 480, 320)):
+        assert with_clock.crop(rest).tobytes() == without.crop(rest).tobytes()
+    # リスト表示では時刻を出さない
+    listed = replace(base, queue_rows=(screens.QueueRow("次の曲", "歌手"),))
+    assert (
+        screens.render_now_playing(replace(listed, clock="21:05")).tobytes()
+        == screens.render_now_playing(listed).tobytes()
+    )

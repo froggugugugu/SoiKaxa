@@ -625,3 +625,15 @@ def test_touch_calibration_retry_and_timeout(lcd):
     clock.t += CAL_TIMEOUT_SEC + 1
     assert not c.calibrating and c.compose()[0] == "now"  # 放置したら元の画面に戻る
     assert c.calibration_tap((1, 1)) is None
+
+
+def test_clock_shown_only_when_time_is_synced(lcd):
+    from datetime import datetime
+
+    c, svc, *_ = lcd
+    svc.dispatch(Event.NET_UP)
+    assert c.view()[1].clock == ""  # 既定: 時刻を合わせた印（timesyncd のファイル）が無ければ出さない
+    c.wall_clock = lambda: datetime(2026, 12, 6, 9, 5)
+    assert c.view()[1].clock == "09:05"
+    c.wall_clock = lambda: None
+    assert c.view()[1].clock == ""
