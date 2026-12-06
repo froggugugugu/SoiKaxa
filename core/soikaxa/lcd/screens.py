@@ -10,7 +10,9 @@ from .qr import make_qr
 from .record import DIAMETER, record_disc
 from .theme import BG, CYAN, FG, HEIGHT, MAGENTA, MUTED, WIDTH, Font, font
 
-RECORD_XY = (20, (HEIGHT - DIAMETER) // 2)
+RECORD_MARGIN = 20  # レコードの左・右（右列との間）・下の余白
+RECORD_XY = (RECORD_MARGIN, HEIGHT - DIAMETER - RECORD_MARGIN)  # 上に空いた所へ時刻を出す
+CLOCK_SIZE = 56
 
 
 LIST_BOX = (0, 0, 230, HEIGHT)  # リスト表示で使う左側の領域（レコードの場所を含む）
@@ -70,6 +72,7 @@ class NowPlayingView:
     hint: str = ""  # 待機中だけ: ブラウザで開く URL（アーティスト行に出す）
     queue_rows: tuple[QueueRow, ...] | None = None  # None ならレコード、あれば左側に次の曲のリスト
     mode: str = "disc"  # ボタンで選んだ表示モード: disc / list / auto
+    clock: str = ""  # レコード表示の左上に出す時刻（"21:05"）。時刻が合っていない間は空
     title_offset: int = 0  # 長い曲名を流している途中の位置（px）
     artist_offset: int = 0
 
@@ -183,6 +186,10 @@ def render_now_playing(view: NowPlayingView, disc: Image.Image | None = None) ->
     img, d = _canvas()
     if view.queue_rows is None:
         img.paste(disc or record_disc(None, view.title), RECORD_XY)
+        if view.clock:
+            # レコードの上の空きの中央（左右はレコードの中心）
+            center = (RECORD_XY[0] + DIAMETER // 2, RECORD_XY[1] // 2)
+            d.text(center, view.clock, font=font(CLOCK_SIZE), fill=FG, anchor="mm")
     else:
         _draw_queue(d, view.queue_rows)
     x, w = 240, WIDTH - 250

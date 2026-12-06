@@ -9,6 +9,7 @@ import time
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -54,6 +55,13 @@ CAL_TIMEOUT_SEC = 60.0
 CAL_DONE_SEC = 3.0
 FPS = 8
 MSG_NO_SPEAKER = "スピーカーが見つかりません"
+# 本体に時計の電池はない。起動後にネットで時刻を合わせると systemd-timesyncd がこのファイルを作る
+TIME_SYNCED = Path("/run/systemd/timesync/synchronized")
+
+
+def synced_now() -> datetime | None:
+    """いまの時刻（端末のタイムゾーン）。起動してからまだ時刻を合わせていなければ None。"""
+    return datetime.now() if TIME_SYNCED.exists() else None
 
 
 class CoverLoader:
@@ -105,6 +113,7 @@ class LcdController:
         clock: Callable[[], float] = time.monotonic,
         run_async: Callable[[Callable[[], None]], None] | None = None,
         setup_code: Callable[[], str | None] = lambda: None,
+        wall_clock: Callable[[], datetime | None] = synced_now,
     ):
         self.svc = service
         self.fb = fb
@@ -114,6 +123,7 @@ class LcdController:
         self.clock = clock
         self.run_async = run_async or (lambda f: threading.Thread(target=f, daemon=True).start())
         self.setup_code = setup_code  # PIN 未設定の間だけ値を返す
+        self.wall_clock = wall_clock  # 時刻が合っていない間は None を返す
         self.boot_progress = 0.0
         self.error_message = ""
         self._setup_until = 0.0
@@ -174,6 +184,7 @@ class LcdController:
             notice = MSG_NO_SPEAKER
         nxt = st.upcoming[0] if st.upcoming else None
         rows = self._queue_rows(st.upcoming)
+        wall = self.wall_clock()
         view = NowPlayingView(
             title=(st.now.title if st.now else "待機中") or "—",
             artist=st.now.artist if st.now else "",
@@ -188,6 +199,7 @@ class LcdController:
             hint="" if st.now else self.portal_url + "#owner",
             queue_rows=rows,
             mode=self._mode,
+            clock=f"{wall:%H:%M}" if wall else "",
         )
         self._set_line(TITLE, view.title, FG)
         self._set_line(ARTIST, *artist_line(view))
