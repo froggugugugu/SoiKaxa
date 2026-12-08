@@ -6,7 +6,8 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
@@ -96,18 +97,41 @@ class BluetoothManager:
         self.r = runner
         self._sleep = sleep
         self._lock = threading.RLock()
-        self._manual = False
+        self._manual = 0
+        self._manual_guard = threading.Lock()
 
     @property
     def busy(self) -> bool:
-        """オーナーの接続操作中。監視ループはこの間、自動再接続を休む。"""
-        return self._manual
+        """オーナーの操作中（接続・スキャン）。監視ループはこの間、自動再接続を休む。"""
+        return self._manual > 0
+
+    @contextmanager
+    def _owner_op(self) -> Iterator[None]:
+        """オーナーの操作を 1 つずつ通す。ロック待ちの間も busy にして、次の自動再接続を始めさせない。"""
+        with self._manual_guard:
+            self._manual += 1
+        try:
+            with self._lock:
+                yield
+        finally:
+            with self._manual_guard:
+                self._manual -= 1
 
     def _ctl(self, *args: str, timeout: float = 15.0) -> str:
         return self.r.run(["bluetoothctl", *args], timeout=timeout).stdout
 
-    def scan(self, seconds: int = 8) -> list[BtDevice]:
-        self._ctl("--timeout", str(int(seconds)), "scan", "on", timeout=seconds + 5)
+    def scan(self, seconds: int = 12) -> list[BtDevice]:
+        """周りの機器を探す。探している間は接続を送らせない。
+
+        カーネルは `connect` を送る前に探索（inquiry）を打ち切る。監視ループが電源の切れた記憶
+        スピーカーへ 15 秒ごとに再接続を試みるので、重なるとスキャンが途中で止まり、新しい機器が
+        一覧に出ない。
+
+        既定の 12 秒は、Classic の探索 1 回分（10.24 秒）を最後まで待つための長さ。8 秒では
+        終わりの 2 秒に応答した機器を取りこぼす。
+        """
+        with self._owner_op():
+            self._ctl("--timeout", str(int(seconds)), "scan", "on", timeout=seconds + 5)
         paired = {mac for mac, _ in _parse_devices(self._ctl("devices", "Paired"))}
         devices = []
         for mac, name in _parse_devices(self._ctl("devices")):
@@ -137,12 +161,8 @@ class BluetoothManager:
         画面で原因を案内できるよう、どの段階で失敗したかを返す。
         """
         mac = validate_mac(mac)
-        self._manual = True  # ロック待ちの間も、監視ループに次の自動再接続を始めさせない
-        try:
-            with self._lock:
-                return self._pair_and_connect(mac)
-        finally:
-            self._manual = False
+        with self._owner_op():
+            return self._pair_and_connect(mac)
 
     def _pair_and_connect(self, mac: str) -> PairOutcome:
         if self.info(mac).get("Paired") == "yes":

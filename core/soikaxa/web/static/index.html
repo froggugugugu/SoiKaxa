@@ -535,7 +535,7 @@ const BT_WAIT_NEW = "接続しています。初回はペアリングも行う�
 const BT_WAIT_KNOWN = "接続しています。数秒〜15 秒ほど。つながらないときは自動でペアリングし直すので、スピーカーをペアリングモードにしてお待ちください（最大 2 分）";
 $("btScan").onclick = () => guard(async () => {
   if (btBusy) return;
-  const b = $("btScan"), ul = $("btList"), t0 = Date.now(), SEC = 8; // bt.scan() の既定秒数
+  const b = $("btScan"), ul = $("btList"), t0 = Date.now(), SEC = 12; // bt.scan() の既定秒数
   const tick = () => { const left = SEC - Math.floor((Date.now() - t0) / 1000); b.textContent = left > 0 ? "スキャン中… 残り " + left + " 秒" : "スキャン中… まもなく"; };
   ul.replaceChildren(el("li", "近くのスピーカーを探しています。ペアリングモードのままにしてください"));
   btSetBusy(true, b); tick(); const h = setInterval(tick, 1000);
