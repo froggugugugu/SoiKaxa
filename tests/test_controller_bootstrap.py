@@ -304,7 +304,7 @@ def test_connect_speaker_skips_while_owner_is_connecting(rt):
     """オーナーの「接続」中は自動再接続を送らず、状態も動かさない（同時 connect で互いに失敗させない）。"""
     rt.service.dispatch(Event.NET_UP)
     rt.store.update(known_speakers=[Speaker("AA:BB:CC:DD:EE:FF", "Fake")])
-    rt.bt._manual = True
+    rt.bt._manual = 1
     n = len(rt.runner.calls)
     assert not bootstrap.connect_speaker(rt)
     assert len(rt.runner.calls) == n and rt.service.state.value == "ONLINE"

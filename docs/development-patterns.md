@@ -12,7 +12,7 @@
 - bluetoothctl に渡す値は `bt.validate_mac` を通した MAC のみ
 - `bluetoothctl --timeout N <cmd>` の成否は終了コードで判断しない（失敗しても 0 で終わることがある）。出力（`Pairing successful` / `Connection successful`）か `info` の状態で判断する
 - `pair` / `connect` には `--timeout` を付けない（`scan` だけに使う）。付けると結果が出ても N 秒まで終わらず、N 秒で切れたペアリングは取り消される（実機で 20 秒では足りなかった）。上限は `CommandRunner` の timeout（pair 60 秒 / connect 30 秒）で持つ
-- BT の接続系操作（connect / pair / remove）は `BluetoothManager` のロックで直列にする。オーナーの「接続」中（`bt.busy`）は監視ループの自動再接続を休む。ペアリング直後は 2 秒待ってから connect し、失敗しても数回試す（スピーカー側からの接続とぶつかるため）。失敗時は bluetoothctl の出力を journal に残す
+- BT の接続系操作（connect / pair / remove）は `BluetoothManager` のロックで直列にする。オーナーの「接続」「スキャン」中（`bt.busy`）は監視ループの自動再接続を休む（カーネルは connect の前に探索を打ち切るので、重なるとスキャンに新しい機器が出ない）。スキャンは 12 秒（Classic の探索 1 回 = 10.24 秒を最後まで待つ。画面の `SEC` と揃える）。ペアリング直後は 2 秒待ってから connect し、失敗しても数回試す（スピーカー側からの接続とぶつかるため）。失敗時は bluetoothctl の出力を journal に残す
 - mpv は `MpvTransport` を注入する。テストは `FakeTransport`（`finish()` で現在曲の EOF を発火）
 
 ## 2. 再生ループ

@@ -449,3 +449,55 @@ def test_tracker_reuses_last_position_when_panel_sends_no_new_coordinates():
     t.cal = TouchCal(False, (4095, 0), (0, 4095))  # 位置合わせの結果は次のタッチから効く
     t.down(3.0)
     assert t.up(3.1)[1] == (35, 273)
+
+
+def test_scan_blocks_auto_connect():
+    """スキャン中は busy になり、監視ループの connect を探索が終わるまで送らせない。"""
+    import threading
+
+    started, release = threading.Event(), threading.Event()
+    seen = {}
+
+    def on_scan(argv):
+        started.set()
+        release.wait(5)
+        return CommandResult(0, "")
+
+    r = (
+        bt_runner()
+        .on(["bluetoothctl", "--timeout"], on_scan)
+        .on(CONNECT, CommandResult(0, "Connection successful"))
+    )
+    m = mgr(r)
+    t = threading.Thread(target=lambda: seen.setdefault("scan", m.scan(seconds=3)))
+    t.start()
+    assert started.wait(5) and m.busy
+    auto = threading.Thread(target=lambda: seen.setdefault("auto", m.connect(MAC)))
+    auto.start()
+    auto.join(0.2)
+    assert auto.is_alive() and not r.called(*CONNECT)
+    release.set()
+    t.join(5)
+    auto.join(5)
+    assert len(seen["scan"]) == 2 and seen["auto"] is True and not m.busy
+
+
+def test_busy_stays_until_every_owner_op_ends():
+    """オーナーの操作が重なっても、先に終わった側が busy を下ろさない。"""
+    m = mgr(bt_runner())
+    with m._owner_op():
+        with m._owner_op():
+            assert m.busy
+        assert m.busy
+    assert not m.busy
+
+
+def test_scan_default_covers_one_full_inquiry():
+    """既定のスキャンは Classic の探索 1 回分（10.24 秒）より長い。画面の待ち表示も同じ秒数にする。"""
+    from pathlib import Path
+
+    r = bt_runner()
+    mgr(r).scan()
+    assert r.calls[0] == ["bluetoothctl", "--timeout", "12", "scan", "on"]
+    html = (Path(bt.__file__).parent / "web" / "static" / "index.html").read_text(encoding="utf-8")
+    assert "SEC = 12; // bt.scan()" in html
