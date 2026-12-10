@@ -8,7 +8,7 @@ from soikaxa.adapters.base import Resolved, Track
 from soikaxa.config import SettingsStore, Speaker
 from soikaxa.daemon import PlayerService, TrackView
 from soikaxa.fakes import FakeTransport
-from soikaxa.lcd import screens
+from soikaxa.lcd import record, screens
 from soikaxa.lcd.controller import (
     AUTO_DISC_SEC,
     AUTO_LIST_SEC,
@@ -471,6 +471,21 @@ def test_idle_screen_shows_access_url(lcd):
     assert c.compose()[1].tobytes() != without
     svc.select_playlist("p")
     assert c.view()[1].hint == ""  # 再生中はアーティスト名を出す
+
+
+def test_idle_record_shows_emblem(lcd):
+    """待機中（曲なし）のレコードは、模様ではなく SoiKaxa のエンブレム。曲が始まればジャケットに戻る。"""
+    c, svc, *_ = lcd
+    for e in (Event.NET_DOWN, Event.FAIL, Event.RECOVER):
+        svc.dispatch(e)
+    name, img = c.compose()
+    assert name == "now" and c.view()[1].title == "待機中"
+    x, y = screens.RECORD_XY
+    box = (x, y, x + record.DIAMETER, y + record.DIAMETER)
+    emblem = record.record_disc(record.emblem_cover(), "")
+    assert img.crop(box).tobytes() == emblem.tobytes()
+    svc.select_playlist("p")
+    assert c.compose()[1].crop(box).tobytes() != emblem.tobytes()
 
 
 def _playing(lcd):

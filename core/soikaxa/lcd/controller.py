@@ -19,7 +19,7 @@ from ..daemon import PlayerService, TrackView
 from ..state import State
 from ..touch import CAL_TARGETS, Point, TouchCal, solve_calibration
 from .fb import Framebuffer, to_rgb565
-from .record import DIAMETER, RecordFrames, record_disc
+from .record import DIAMETER, RecordFrames, emblem_cover, record_disc
 from .screens import (
     ARTIST,
     MODE_BUTTON,
@@ -316,14 +316,15 @@ class LcdController:
 
     def _ensure_frames(self, now: TrackView | None) -> None:
         key = now.id if now else None
-        if key == self._frames_for:
+        if key == self._frames_for and self._disc is not None:  # 起動直後の待機中は key が同じでも未生成
             return
         self._frames_for = key
         self._frames = None
-        seed = now.title if now else "soikaxa"
-        self._disc = record_disc(None, seed)  # 生成中は静止画
-        if now is None:
+        if now is None:  # 待機中は回さないので静止画だけ
+            self._disc = record_disc(emblem_cover(), "")
             return
+        seed = now.title
+        self._disc = record_disc(None, seed)  # 生成中は静止画
 
         def build() -> None:
             cover = self.cover_loader(now)

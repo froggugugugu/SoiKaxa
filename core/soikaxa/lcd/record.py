@@ -6,11 +6,12 @@
 from __future__ import annotations
 
 import hashlib
+import math
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 from .fb import to_rgb565
-from .theme import BG, CYAN, MAGENTA, MUTED
+from .theme import BG, BRAND, CYAN, MAGENTA, MUTED
 
 DIAMETER = 200
 RIM = 10  # 黒縁の幅（片側）
@@ -38,6 +39,35 @@ def pattern_cover(seed: str, size: int = COVER_DIAMETER) -> Image.Image:
             d.ellipse([x + 4, y + 4, x + cell - 5, y + cell - 5], outline=color, width=2)
         else:
             d.line([x + 3, y + cell - 4, x + cell - 4, y + 3], fill=color, width=2)
+    return img
+
+
+def emblem_cover(size: int = COVER_DIAMETER) -> Image.Image:
+    """待機中（曲なし）用。SoiKaxa のエンブレム: 六角形の枠に縦線 3 本（中央が長い）。
+
+    縁をなめらかにするため 4 倍で描いて縮める。寸法はケースのエンブレムと同じ比。
+    """
+    k = 4
+    s = size * k
+    c = s / 2
+    u = s / 180  # 直径 180 のときの 1px
+    img = Image.new("RGB", (s, s), BG)
+    d = ImageDraw.Draw(img)
+    line = 8 * u
+
+    def hexagon(r: float) -> list[tuple[float, float]]:
+        angles = [math.radians(a) for a in range(0, 360, 60)]
+        return [(c + r * math.sin(a), c - r * math.cos(a)) for a in angles]
+
+    outer = 62 * u
+    d.polygon(hexagon(outer), fill=BRAND)
+    d.polygon(hexagon(outer - line / math.cos(math.radians(30))), fill=BG)
+    for dx, half in ((-24, 14), (0, 28), (24, 14)):
+        x, top, bottom = c + dx * u, c - half * u - line / 2, c + half * u + line / 2
+        d.rounded_rectangle([x - line / 2, top, x + line / 2, bottom], radius=line / 2, fill=BRAND)
+    img = img.resize((size, size), Image.Resampling.LANCZOS)
+    # 描画の端数で左右が 1px ずれるので、左半分を写して揃える
+    img.paste(ImageOps.mirror(img.crop((0, 0, size // 2, size))), (size - size // 2, 0))
     return img
 
 
