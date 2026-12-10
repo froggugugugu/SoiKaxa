@@ -114,6 +114,34 @@ def test_pattern_cover_deterministic():
     assert a.tobytes() != record.pattern_cover("playlist B").tobytes()
 
 
+def test_emblem_cover_is_hexagon_with_three_bars():
+    """待機中のレコードに出す SoiKaxa のエンブレム: 六角形の枠に縦線 3 本（中央が長い）。"""
+    img = record.emblem_cover()
+    assert img.size == (record.COVER_DIAMETER, record.COVER_DIAMETER)
+    assert img.tobytes() == record.emblem_cover().tobytes()  # 決定論的
+    c = record.COVER_DIAMETER // 2
+
+    def runs(line):
+        """線上で、エンブレムの色が続く区間の (開始, 終了) を返す。"""
+        out, start = [], None
+        for i, px in enumerate([*line, theme.BG]):
+            on = px == theme.BRAND
+            if on and start is None:
+                start = i
+            elif not on and start is not None:
+                out.append((start, i))
+                start = None
+        return out
+
+    row = runs([img.getpixel((x, c)) for x in range(img.width)])
+    assert len(row) == 5  # 枠・線・線・線・枠
+    assert row == [(img.width - b, img.width - a) for a, b in reversed(row)]  # 左右対称
+    columns = [[img.getpixel(((a + b) // 2, y)) for y in range(img.height)] for a, b in row[1:4]]
+    heights = [col.count(theme.BRAND) for col in columns]
+    assert heights[1] > heights[0] == heights[2]  # 中央の線が長い
+    assert img.getpixel((2, 2)) == theme.BG  # 四隅は背景
+
+
 def test_record_frames_72_rgb565_and_cycle():
     t0 = time.perf_counter()
     rf = record.RecordFrames.build(Image.new("RGB", (300, 300), (200, 10, 10)), "x")
