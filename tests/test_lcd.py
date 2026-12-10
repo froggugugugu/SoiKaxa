@@ -108,10 +108,14 @@ def test_screens_render_480x320(img):
     assert im.getbbox() is not None
 
 
-def test_pattern_cover_deterministic():
-    a = record.pattern_cover("playlist A")
-    assert a.tobytes() == record.pattern_cover("playlist A").tobytes()
-    assert a.tobytes() != record.pattern_cover("playlist B").tobytes()
+def test_record_without_cover_shows_emblem():
+    """ジャケットが無いレコードは、曲ごとの模様ではなく、どの曲でも同じエンブレム。回転のコマも同じ絵から作る。"""
+    disc = record.record_disc()
+    cover = record.emblem_cover()
+    assert disc.tobytes() == record.record_disc(cover).tobytes()
+    c = record.DIAMETER // 2
+    assert theme.BRAND in {disc.getpixel((x, c + 20)) for x in range(record.DIAMETER)}
+    assert record.RecordFrames.build(None).frames[0] == record.RecordFrames.build(cover).frames[0]
 
 
 def test_emblem_cover_is_hexagon_with_three_bars():
@@ -144,7 +148,7 @@ def test_emblem_cover_is_hexagon_with_three_bars():
 
 def test_record_frames_72_rgb565_and_cycle():
     t0 = time.perf_counter()
-    rf = record.RecordFrames.build(Image.new("RGB", (300, 300), (200, 10, 10)), "x")
+    rf = record.RecordFrames.build(Image.new("RGB", (300, 300), (200, 10, 10)))
     elapsed = time.perf_counter() - t0
     assert len(rf.frames) == 72
     assert all(len(f) == 200 * 200 * 2 for f in rf.frames)
@@ -184,7 +188,7 @@ def test_setup_screens_show_code():
 
 def test_record_cover_fills_disc_with_thin_rim():
     """ジャケットは円のほぼ全面。黒縁は細く、回転が分かるマゼンタの弧は縁の中に置く。"""
-    disc = record.record_disc(Image.new("RGB", (50, 50), (255, 0, 0)), "s")
+    disc = record.record_disc(Image.new("RGB", (50, 50), (255, 0, 0)))
     c = record.DIAMETER // 2
     assert disc.getpixel((c + record.COVER_DIAMETER // 2 - 4, c)) == (255, 0, 0)  # 外寄りまでジャケット
     assert record.DIAMETER - record.COVER_DIAMETER <= 24  # 縁は片側 12px 以下
