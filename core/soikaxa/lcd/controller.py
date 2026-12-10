@@ -19,7 +19,7 @@ from ..daemon import PlayerService, TrackView
 from ..state import State
 from ..touch import CAL_TARGETS, Point, TouchCal, solve_calibration
 from .fb import Framebuffer, to_rgb565
-from .record import DIAMETER, RecordFrames, emblem_cover, record_disc
+from .record import DIAMETER, RecordFrames, record_disc
 from .screens import (
     ARTIST,
     MODE_BUTTON,
@@ -320,18 +320,16 @@ class LcdController:
             return
         self._frames_for = key
         self._frames = None
-        if now is None:  # 待機中は回さないので静止画だけ
-            self._disc = record_disc(emblem_cover(), "")
+        self._disc = record_disc()  # 待機中と、ジャケットの取得・コマの生成中はエンブレムの静止画
+        if now is None:  # 待機中は回さない
             return
-        seed = now.title
-        self._disc = record_disc(None, seed)  # 生成中は静止画
 
         def build() -> None:
             cover = self.cover_loader(now)
-            frames = RecordFrames.build(cover, seed)
+            frames = RecordFrames.build(cover)
             if self._frames_for == key:
                 self._frames = frames
-                self._disc = record_disc(cover, seed)
+                self._disc = record_disc(cover)
                 self.invalidate()
 
         self.run_async(build)

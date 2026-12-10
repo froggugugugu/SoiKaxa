@@ -474,7 +474,10 @@ def test_idle_screen_shows_access_url(lcd):
 
 
 def test_idle_record_shows_emblem(lcd):
-    """待機中（曲なし）のレコードは、模様ではなく SoiKaxa のエンブレム。曲が始まればジャケットに戻る。"""
+    """待機中のレコードは SoiKaxa のエンブレム。曲が始まっても、ジャケットの用意ができるまでエンブレムのまま。
+
+    用意ができたらジャケットに替わる。ジャケットの無い曲はエンブレムのまま回る。
+    """
     c, svc, *_ = lcd
     for e in (Event.NET_DOWN, Event.FAIL, Event.RECOVER):
         svc.dispatch(e)
@@ -482,10 +485,18 @@ def test_idle_record_shows_emblem(lcd):
     assert name == "now" and c.view()[1].title == "待機中"
     x, y = screens.RECORD_XY
     box = (x, y, x + record.DIAMETER, y + record.DIAMETER)
-    emblem = record.record_disc(record.emblem_cover(), "")
+    emblem = record.record_disc()
     assert img.crop(box).tobytes() == emblem.tobytes()
+    c, svc, _, jobs, *_ = lcd
     svc.select_playlist("p")
-    assert c.compose()[1].crop(box).tobytes() != emblem.tobytes()
+    assert c.compose()[1].crop(box).tobytes() == emblem.tobytes()  # 用意中（古い模様を挟まない）
+    jobs.pop()()  # ジャケットの取得とコマの生成が終わる
+    assert c._disc.tobytes() == record.record_disc(Image.new("RGB", (50, 50), (255, 0, 0))).tobytes()
+    c.cover_loader = lambda t: None  # ジャケットの無い曲
+    svc.next()
+    c.compose()
+    jobs.pop()()
+    assert c._disc.tobytes() == emblem.tobytes() and c._frames is not None
 
 
 def _playing(lcd):

@@ -207,7 +207,7 @@ def artist_line(view: NowPlayingView) -> tuple[str, tuple[int, int, int]]:
 def render_now_playing(view: NowPlayingView, disc: Image.Image | None = None) -> Image.Image:
     img, d = _canvas()
     if view.queue_rows is None:
-        img.paste(disc or record_disc(None, view.title), RECORD_XY)
+        img.paste(disc or record_disc(), RECORD_XY)
         if view.clock:
             # レコードの上の空きの中央（左右はレコードの中心）
             center = (RECORD_XY[0] + DIAMETER // 2, RECORD_XY[1] // 2)
