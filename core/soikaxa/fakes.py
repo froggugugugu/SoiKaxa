@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Sequence
 
 from .runner import CommandResult
@@ -21,7 +22,14 @@ class FakeRunner:
         self._rules.insert(0, (tuple(prefix), result))
         return self
 
-    def run(self, args: Sequence[str], *, timeout: float = 10.0, input: str | None = None) -> CommandResult:
+    def run(
+        self,
+        args: Sequence[str],
+        *,
+        timeout: float = 10.0,
+        input: str | None = None,
+        cancel: threading.Event | None = None,
+    ) -> CommandResult:
         argv = list(args)
         self.calls.append(argv)
         for prefix, res in self._rules:

@@ -625,6 +625,11 @@ def create_app(ctx: AppContext) -> FastAPI:
             "known": [{"mac": k.mac, "name": k.name, "connected": ctx.bt.is_connected(k.mac)} for k in known]
         }
 
+    @app.get("/api/owner/bt/progress", dependencies=owner)
+    def bt_progress() -> dict[str, Any]:
+        """スキャン・接続の進み具合。画面が待ち時間を出すために、操作の応答を待つ間に読む。"""
+        return {"progress": ctx.bt.progress()}
+
     @app.get("/api/owner/bt/scan", dependencies=owner)
     def bt_scan() -> dict[str, Any]:
         return {"devices": [asdict(d) for d in ctx.bt.scan()]}

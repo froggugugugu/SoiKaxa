@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal
 
-from .runner import CommandResult, CommandRunner
+from .runner import CANCELLED_RC, TIMEOUT_RC, CommandResult, CommandRunner
 
 log = logging.getLogger(__name__)
 
@@ -43,7 +43,6 @@ class BtDevice:
     connected: bool = False
 
 
-TIMEOUT_RC = 124  # SubprocessRunner が上限で打ち切ったとき
 _KEY_LINE = re.compile(r"fail|error|success|not available|timeout|attempting|request|agent", re.I)
 
 
@@ -76,12 +75,23 @@ def _parse_info(stdout: str) -> dict[str, str]:
     return info
 
 
+@dataclass(frozen=True)
+class _Phase:
+    op: str  # scan / connect（オーナーの操作）/ auto（監視ループの自動再接続）
+    phase: str  # scanning / listing / connecting / pairing
+    since: float
+    total: float  # この段階の上限（秒）。0 = すぐ終わる
+
+
 class BluetoothManager:
     """接続系の操作（connect / pair / remove）は 1 本のロックで直列にする。
 
     監視ループの自動再接続とオーナーの「接続」が同時に `connect` を送ると、BlueZ は片方を
     `InProgress` で失敗させる。手動側はその失敗を古い鍵と見なして組み直しに進み、
     つながりかけた接続まで壊していた。
+
+    オーナーの操作は自動再接続より優先する。電源の切れたスピーカーへの自動再接続は応答が無いまま
+    最大 30 秒続くので、待たせずに打ち切る（次の周回でまた試す）。
     """
 
     # ペアリング直後はスピーカーが自分から接続しに来ることがあり、すぐの connect がぶつかる
@@ -93,29 +103,59 @@ class BluetoothManager:
     CONNECT_TIMEOUT_SEC = 30.0
     RETRY_WAIT_SEC = 2.0
 
-    def __init__(self, runner: CommandRunner, sleep: Callable[[float], None] = time.sleep):
+    def __init__(
+        self,
+        runner: CommandRunner,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.r = runner
         self._sleep = sleep
+        self._clock = clock
         self._lock = threading.RLock()
         self._manual = 0
         self._manual_guard = threading.Lock()
+        self._cancel_auto = threading.Event()  # 進行中の自動再接続を止める合図
+        self._op = ""
+        self._progress: _Phase | None = None
 
     @property
     def busy(self) -> bool:
         """オーナーの操作中（接続・スキャン）。監視ループはこの間、自動再接続を休む。"""
         return self._manual > 0
 
+    def progress(self) -> dict[str, object] | None:
+        """いま実行中の操作と段階（画面の待ち表示用）。何もしていなければ None。"""
+        p = self._progress
+        if p is None:
+            return None
+        elapsed = round(max(0.0, self._clock() - p.since), 1)
+        return {"op": p.op, "phase": p.phase, "elapsed": elapsed, "total": p.total}
+
+    def _phase(self, phase: str, total: float = 0.0) -> None:
+        self._progress = _Phase(self._op, phase, self._clock(), total)
+
     @contextmanager
-    def _owner_op(self) -> Iterator[None]:
-        """オーナーの操作を 1 つずつ通す。ロック待ちの間も busy にして、次の自動再接続を始めさせない。"""
+    def _owner_op(self, op: str = "") -> Iterator[None]:
+        """オーナーの操作を 1 つずつ通す。ロック待ちの間も busy にして、次の自動再接続を始めさせない。
+
+        進行中の自動再接続は打ち切らせる（待つと最大 30 秒、画面が止まって見える）。
+        """
         with self._manual_guard:
             self._manual += 1
+            self._cancel_auto.set()
+        self._lock.acquire()
+        self._cancel_auto.clear()
+        outer_op, outer_progress = self._op, self._progress
+        self._op = op
         try:
-            with self._lock:
-                yield
+            yield
         finally:
+            self._op, self._progress = outer_op, outer_progress
+            # busy を下ろしてからロックを放す（待っていた自動再接続が busy を見て 1 周休まないように）
             with self._manual_guard:
                 self._manual -= 1
+            self._lock.release()
 
     def _ctl(self, *args: str, timeout: float = 15.0) -> str:
         return self.r.run(["bluetoothctl", *args], timeout=timeout).stdout
@@ -130,15 +170,17 @@ class BluetoothManager:
         既定の 12 秒は、Classic の探索 1 回分（10.24 秒）を最後まで待つための長さ。8 秒では
         終わりの 2 秒に応答した機器を取りこぼす。
         """
-        with self._owner_op():
+        with self._owner_op("scan"):
+            self._phase("scanning", float(seconds))
             self._ctl("--timeout", str(int(seconds)), "scan", "on", timeout=seconds + 5)
-        paired = {mac for mac, _ in _parse_devices(self._ctl("devices", "Paired"))}
-        devices = []
-        for mac, name in _parse_devices(self._ctl("devices")):
-            if not name or name.replace("-", ":").upper() == mac:
-                continue  # 名前の無い機器（MAC がそのまま名前）は選べないので出さない
-            devices.append(BtDevice(mac, name, paired=mac in paired))
-        return devices
+            self._phase("listing")
+            paired = {mac for mac, _ in _parse_devices(self._ctl("devices", "Paired"))}
+            devices = []
+            for mac, name in _parse_devices(self._ctl("devices")):
+                if not name or name.replace("-", ":").upper() == mac:
+                    continue  # 名前の無い機器（MAC がそのまま名前）は選べないので出さない
+                devices.append(BtDevice(mac, name, paired=mac in paired))
+            return devices
 
     def paired(self) -> list[BtDevice]:
         return [
@@ -161,7 +203,7 @@ class BluetoothManager:
         画面で原因を案内できるよう、どの段階で失敗したかを返す。
         """
         mac = validate_mac(mac)
-        with self._owner_op():
+        with self._owner_op("connect"):
             return self._pair_and_connect(mac)
 
     def _pair_and_connect(self, mac: str) -> PairOutcome:
@@ -180,6 +222,7 @@ class BluetoothManager:
 
     def _pair(self, mac: str) -> PairOutcome:
         # `--timeout` 付きの bluetoothctl は失敗しても終了コード 0 で終わることがある。出力と状態で判断する
+        self._phase("pairing", self.PAIR_TIMEOUT_SEC)
         res = self.r.run(["bluetoothctl", "pair", mac], timeout=self.PAIR_TIMEOUT_SEC)
         out = res.stdout + res.stderr
         if "Pairing successful" in out or "AlreadyExists" in out:
@@ -206,14 +249,35 @@ class BluetoothManager:
         return False
 
     def connect(self, mac: str) -> bool:
-        """1 回だけ接続を試す（監視ループの自動再接続用）。手動の操作中はそちらが終わるまで待つ。"""
+        """1 回だけ接続を試す（監視ループの自動再接続用）。
+
+        オーナーの操作が優先。操作中・操作待ちなら試さず、試している途中で操作が来たら打ち切る。
+        """
         mac = validate_mac(mac)
         with self._lock:
-            return self._connect_once(mac)[0]
+            if self.busy:
+                return False
+            self._op = "auto"
+            try:
+                return self._connect_once(mac, cancel=self._cancel_auto)[0]
+            finally:
+                self._op, self._progress = "", None
 
-    def _connect_once(self, mac: str) -> tuple[bool, bool]:
+    def _connect_once(self, mac: str, cancel: threading.Event | None = None) -> tuple[bool, bool]:
         """(成功, 応答なしで打ち切り)。"""
-        res = self.r.run(["bluetoothctl", "connect", mac], timeout=self.CONNECT_TIMEOUT_SEC)
+        self._phase("connecting", self.CONNECT_TIMEOUT_SEC)
+        args = ["bluetoothctl", "connect", mac]
+        if cancel is None:
+            res = self.r.run(args, timeout=self.CONNECT_TIMEOUT_SEC)
+        else:
+            res = self.r.run(args, timeout=self.CONNECT_TIMEOUT_SEC, cancel=cancel)
+        if res.returncode == CANCELLED_RC and "Connection successful" not in res.stdout:
+            if self.is_connected(mac):  # 結果が出力される前につながっていた。切らない
+                return True, False
+            # bluetoothctl を止めても BlueZ は接続を試み続ける。disconnect が応答待ちの Connect を取り消す
+            self.r.run(["bluetoothctl", "disconnect", mac])
+            log.info("bt: オーナーの操作を優先し、%s への自動再接続を打ち切りました", mac)
+            return False, False
         # 終了コードは当てにしない。出力か BlueZ の状態で判断する
         if "Connection successful" in res.stdout or self.is_connected(mac):
             return True, False
