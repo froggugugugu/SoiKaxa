@@ -1,6 +1,6 @@
 [project]
 name = "soikaxa"
-version = "0.3.1"
+version = "0.4.0"
 description = "Standalone Raspberry Pi Bluetooth music player core"
 requires-python = ">=3.11"
 license = "MIT"
