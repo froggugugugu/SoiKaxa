@@ -300,6 +300,7 @@ class PlayerService:
 | `/api/owner/ap/regenerate` | POST | O | AP パスワード再生成 |
 | `/api/owner/bt` | GET | O | 記憶・接続中 |
 | `/api/owner/bt/scan` | GET | O | スキャン |
+| `/api/owner/bt/progress` | GET | O | 実行中のスキャン・接続の段階 → `{progress: {op, phase, elapsed, total} \| null}`（画面の待ち表示用） |
 | `/api/owner/bt/connect` | POST | O | `{mac}`（`XX:XX:XX:XX:XX:XX` 検証）→ `{ok, name}` / 失敗時 `{ok: false, reason, message}`（`reason` は `PairOutcome`、`message` は次の一手） |
 | `/api/owner/bt/forget` | POST | O | `{mac}`。本体のペアリング情報（`bluetoothctl remove`）と記憶済み一覧から消す。BlueZ に無くても一覧は消す |
 | `/api/owner/source/auth` | GET / POST / DELETE | O | `AuthCapable` のアダプタ一覧と登録有無 / `{adapter, raw}` / `{adapter}` |

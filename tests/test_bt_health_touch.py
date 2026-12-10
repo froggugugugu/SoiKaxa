@@ -1,3 +1,6 @@
+import threading
+import time
+
 import pytest
 from soikaxa import bt, health
 from soikaxa.adapters.base import AdapterError, Resolved
@@ -480,6 +483,105 @@ def test_scan_blocks_auto_connect():
     t.join(5)
     auto.join(5)
     assert len(seen["scan"]) == 2 and seen["auto"] is True and not m.busy
+
+
+class CancellableRunner(FakeRunner):
+    """`connect` を、打ち切られるまで応答しないスピーカー（電源オフ）として振る舞わせる。"""
+
+    def __init__(self):
+        super().__init__()
+        self.connecting = threading.Event()
+
+    def run(self, args, *, timeout=10.0, input=None, cancel=None):
+        if list(args[:2]) == CONNECT and cancel is not None:
+            self.calls.append(list(args))
+            self.connecting.set()
+            cancelled = cancel.wait(5)
+            return CommandResult(130 if cancelled else 124, "Attempting to connect", "")
+        return super().run(args, timeout=timeout, input=input, cancel=cancel)
+
+
+def test_owner_scan_cancels_auto_connect():
+    """応答のない自動再接続（最大 30 秒）を待たせず、スキャンをすぐ始める。BlueZ 側の接続待ちも取り消す。"""
+    r = CancellableRunner()
+    r.on(["bluetoothctl", "devices"], CommandResult(0, DEVICES))
+    r.on(["bluetoothctl", "info"], CommandResult(0, "Paired: yes\nConnected: no"))
+    m = mgr(r)
+    seen = {}
+    auto = threading.Thread(target=lambda: seen.setdefault("auto", m.connect(MAC)))
+    auto.start()
+    assert r.connecting.wait(5)
+    assert m.progress()["op"] == "auto"
+    t0 = time.monotonic()
+    found = m.scan(seconds=3)
+    auto.join(5)
+    assert time.monotonic() - t0 < 2  # 30 秒待たない
+    assert seen["auto"] is False and len(found) == 2
+    order = [c[1] for c in r.calls if c[1] in ("connect", "disconnect", "--timeout")]
+    assert order == ["connect", "disconnect", "--timeout"]  # 取り消してからスキャン
+    assert r.called("bluetoothctl", "disconnect") == [["bluetoothctl", "disconnect", MAC]]
+    assert not m.busy and m.progress() is None
+
+
+def test_auto_connect_keeps_connection_made_just_before_cancel():
+    """打ち切りと同時につながっていたら、切らずに成功として扱う。"""
+
+    class JustConnected(CancellableRunner):
+        def run(self, args, *, timeout=10.0, input=None, cancel=None):
+            if list(args[:2]) == CONNECT:
+                self.calls.append(list(args))
+                return CommandResult(130, "Connection successful", "")
+            return super().run(args, timeout=timeout, input=input, cancel=cancel)
+
+    r = JustConnected()
+    assert mgr(r).connect(MAC) is True
+    assert not r.called("bluetoothctl", "disconnect")
+    # 出力が間に合わなくても、BlueZ の状態が「接続済み」なら切らない
+    silent = CancellableRunner().on(["bluetoothctl", "info"], CommandResult(0, "Connected: yes"))
+    m = mgr(silent)
+    m._cancel_auto.set()
+    assert m.connect(MAC) is True
+    assert not silent.called("bluetoothctl", "disconnect")
+
+
+def test_auto_connect_waits_its_turn_while_owner_is_waiting():
+    """オーナーの操作が順番待ちの間は、自動再接続を新しく始めない。"""
+    r = bt_runner().on(CONNECT, CommandResult(0, "Connection successful"))
+    m = mgr(r)
+    m._manual = 1  # 別のスレッドで操作が待っている状態
+    assert m.connect(MAC) is False and not r.called(*CONNECT)
+    m._manual = 0
+    assert m.connect(MAC) is True
+
+
+def test_progress_reports_phase_and_elapsed():
+    """画面が待ち時間を出せるよう、いまの段階・経過・上限を返す。終われば None。"""
+    now = [100.0]
+    seen = []
+    r = bt_runner()
+    m = bt.BluetoothManager(r, sleep=lambda s: None, clock=lambda: now[0])
+
+    def snap(advance):
+        def responder(argv):
+            now[0] += advance
+            seen.append(m.progress())
+            return CommandResult(0, "Pairing successful\nConnection successful")
+
+        return responder
+
+    r.on(["bluetoothctl", "--timeout"], snap(5.0))
+    assert m.progress() is None
+    m.scan()
+    assert seen == [{"op": "scan", "phase": "scanning", "elapsed": 5.0, "total": 12.0}]
+    assert m.progress() is None
+    seen.clear()
+    r.on(PAIR, snap(3.0)).on(CONNECT, snap(1.5))
+    assert m.pair_and_connect(MAC) == "ok"
+    assert seen == [
+        {"op": "connect", "phase": "pairing", "elapsed": 3.0, "total": 60.0},
+        {"op": "connect", "phase": "connecting", "elapsed": 1.5, "total": 30.0},
+    ]
+    assert m.progress() is None
 
 
 def test_busy_stays_until_every_owner_op_ends():

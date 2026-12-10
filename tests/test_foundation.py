@@ -23,6 +23,24 @@ def test_subprocess_runner_timeout():
     assert SubprocessRunner().run(["sleep", "2"], timeout=0.1).returncode == 124
 
 
+def test_subprocess_runner_cancel():
+    """cancel がセットされたらすぐ止めて 130 を返す。セットされなければ普通に終わり、上限は 124。"""
+    import threading
+    import time
+
+    r = SubprocessRunner()
+    ev = threading.Event()
+    threading.Timer(0.2, ev.set).start()
+    t0 = time.monotonic()
+    res = r.run(["sleep", "5"], timeout=10, cancel=ev)
+    assert res.returncode == 130 and time.monotonic() - t0 < 2
+    idle = threading.Event()
+    assert r.run(["echo", "hi"], cancel=idle) == CommandResult(0, "hi\n", "")
+    assert r.run(["cat"], input="in", cancel=idle).stdout == "in"
+    assert r.run(["sleep", "5"], timeout=0.3, cancel=idle).returncode == 124
+    assert r.run(["definitely-not-a-command-xyz"], cancel=idle).returncode == 127
+
+
 def test_fake_runner_prefix_and_priority():
     f = FakeRunner().on(["nmcli"], CommandResult(0, "a")).on(["nmcli", "dev"], CommandResult(0, "b"))
     assert f.run(["nmcli", "dev", "x"]).stdout == "b"

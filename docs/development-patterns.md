@@ -13,6 +13,8 @@
 - `bluetoothctl --timeout N <cmd>` の成否は終了コードで判断しない（失敗しても 0 で終わることがある）。出力（`Pairing successful` / `Connection successful`）か `info` の状態で判断する
 - `pair` / `connect` には `--timeout` を付けない（`scan` だけに使う）。付けると結果が出ても N 秒まで終わらず、N 秒で切れたペアリングは取り消される（実機で 20 秒では足りなかった）。上限は `CommandRunner` の timeout（pair 60 秒 / connect 30 秒）で持つ
 - BT の接続系操作（connect / pair / remove）は `BluetoothManager` のロックで直列にする。オーナーの「接続」「スキャン」中（`bt.busy`）は監視ループの自動再接続を休む（カーネルは connect の前に探索を打ち切るので、重なるとスキャンに新しい機器が出ない）。スキャンは 12 秒（Classic の探索 1 回 = 10.24 秒を最後まで待つ。画面の `SEC` と揃える）。ペアリング直後は 2 秒待ってから connect し、失敗しても数回試す（スピーカー側からの接続とぶつかるため）。失敗時は bluetoothctl の出力を journal に残す
+- オーナーの BT 操作（スキャン・接続）は自動再接続より優先する。`_owner_op` が合図を立て、進行中の自動再接続の `bluetoothctl connect` を止める（`CommandRunner.run(cancel=)` → 終了コード 130）。bluetoothctl を止めても BlueZ は接続を試み続けるので、続けて `disconnect <MAC>` を送って取り消す。順番待ちのオーナー操作がある間、自動再接続は新しく始めない
+- 画面の待ち表示は `bt.progress()`（`/api/owner/bt/progress`）の段階と経過から作る。押した時刻から数えない（本体が探し始める前に残り秒が減り、「まもなく」のまま止まって見えた）
 - mpv は `MpvTransport` を注入する。テストは `FakeTransport`（`finish()` で現在曲の EOF を発火）
 
 ## 2. 再生ループ
@@ -37,6 +39,7 @@
 - DOM 生成は `textContent` / `createElement` のみ。`innerHTML` 禁止（CSP は `script-src 'self' 'unsafe-inline'`）
 - 外部リソースは同一オリジンのみ（jsQR は `web/static/` に同梱）。getUserMedia は使わない（ポータル簡易ブラウザで不可）
 - 入力欄は `autocorrect=off autocapitalize=off spellcheck=false`
+- 1 秒を超えうる操作は、押したボタンに経過秒を出す（`waiting(button, 文言, fn)`）。結果と失敗の理由は、3 秒で消えるトーストだけにせず画面に残す。2 回押しの `armed()` は、元に戻るまでの残り秒をボタンに出す
 - `confirm()` / `prompt()` / `alert()` は使わない。キャプティブの専用ブラウザでは出ずに即キャンセル扱いになる。確認は `armed(button, 文言, 注意)` の 2 回押し、文字入力の確認は画面上の入力欄で行う（`tests/test_web.py` が検査）
 - オーナーの状態変更 API は `X-SoiKaxa-CSRF` 必須。CSRF なしのオーナー Cookie はゲスト扱い
 - ゲストが追加できるのは `SearchCache` にある ID だけ

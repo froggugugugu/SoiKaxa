@@ -37,6 +37,7 @@
   button.armed { background:var(--magenta); color:var(--bg); border-color:var(--magenta); }
   button:disabled { opacity:.4; } button.busy:disabled { opacity:1; cursor:progress; }
   .ok { color:var(--cyan); font-size:13px; }
+  progress { display:block; width:100%; height:6px; margin:6px 0; accent-color:var(--cyan); }
   .row { display:flex; gap:8px; align-items:center; margin:8px 0; } .row > * { flex:1; } .row > button { flex:none; }
   label.chk { display:flex; gap:8px; align-items:center; min-height:44px; } label.chk input { width:auto; min-height:auto; }
   .toast { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); background:var(--panel); border:1px solid var(--cyan); padding:10px 14px; border-radius:10px; max-width:90vw; }
@@ -207,6 +208,7 @@
         <p id="upNewTitle"></p>
         <pre id="upNotes" class="notes"></pre>
         <button id="upGo" class="primary">アップグレード</button>
+        <p class="sub">押すと確認のためボタンの色が変わります。もう一度押すと始まります（数分かかり、音楽はいったん止まります）</p>
       </div>
       <h2>初期化</h2>
       <p class="sub">PIN・Wi-Fi・音源認証・スピーカー・設定を消去します。本体 Wi-Fi のパスワードも変わるので、本体の QR を読み直してください</p>
@@ -365,13 +367,23 @@ document.querySelectorAll("[role=tab]").forEach((b) => b.onclick = () => {
 function loadOwner() { loadPlay(); }
 // 専用ブラウザ（キャプティブ）では確認・入力ダイアログ（confirm / prompt）が出ずに即キャンセル扱いになるので、2 回押しで確定する。
 // 1 回目は文言を変えて false、5 秒以内の 2 回目で true。note は 1 回目にトーストで出す注意書き
+// 2 回押しの確認。押さなければ ARM_SEC 秒で元に戻るので、残り秒をボタンに出す
+const ARM_SEC = 5;
 function armed(b, text, note) {
-  const reset = () => { clearTimeout(b.armTimer); b.armTimer = null; b.textContent = b.armLabel; b.classList.remove("armed"); };
+  const reset = () => { clearInterval(b.armTimer); b.armTimer = null; b.textContent = b.armLabel; b.classList.remove("armed"); };
   if (b.armTimer) { reset(); return true; }
-  b.armLabel = b.textContent; b.textContent = text; b.classList.add("armed");
+  let left = ARM_SEC; const show = () => { b.textContent = text + "（あと " + left + " 秒）"; };
+  b.armLabel = b.textContent; b.classList.add("armed"); show();
   if (note) toast(note);
-  b.armTimer = setTimeout(reset, 5000);
+  b.armTimer = setInterval(() => { if (--left <= 0) reset(); else show(); }, 1000);
   return false;
+}
+// 時間のかかる操作。押したボタンに経過秒を出し、終わったら元に戻す
+async function waiting(b, label, fn) {
+  const orig = b.textContent, t0 = Date.now();
+  const tick = () => { b.textContent = label + "… " + Math.floor((Date.now() - t0) / 1000) + " 秒"; };
+  b.disabled = true; b.classList.add("busy"); tick(); const h = setInterval(tick, 1000);
+  try { return await fn(); } finally { clearInterval(h); b.textContent = orig; b.disabled = false; b.classList.remove("busy"); }
 }
 async function guard(fn) { try { await fn(); } catch (e) { toast(e.message); if (e.status === 401) { csrf = null; refresh(); } } }
 
@@ -441,14 +453,16 @@ function updateConfirm() { const p = $("wPass").value; $("wConfirm").textContent
 $("wShow").onchange = () => $("wPass").type = $("wShow").checked ? "text" : "password";
 $("wifiManualBtn").onclick = () => showWifiForm("", true);
 $("wifiScan").onclick = () => guard(async () => {
-  const ul = $("wifiList"); ul.replaceChildren(el("li", "スキャン中…"));
-  const r = await api("GET", "/api/owner/wifi/scan"); ul.replaceChildren();
+  const ul = $("wifiList"); ul.replaceChildren(el("li", "まわりの Wi-Fi を探しています（最大 20 秒ほど）"));
+  let r; try { r = await waiting($("wifiScan"), "スキャン中", () => api("GET", "/api/owner/wifi/scan")); } catch (e) { ul.replaceChildren(); throw e; }
+  ul.replaceChildren();
+  if (!r.networks.length) ul.append(el("li", "見つかりません。もう一度スキャンするか、「一覧にない/ステルス」から入力してください"));
   for (const n of r.networks) { const li = el("li"); li.append(el("div", n.ssid + "  " + n.signal + "%" + (n.in_use ? " 接続中" : ""), { class: "grow" }), btn("選ぶ", () => showWifiForm(n.ssid, false))); ul.append(li); }
 });
 $("wifiForm").onsubmit = (ev) => { ev.preventDefault(); guard(async () => {
   if (!armed($("wSubmit"), "もう一度押すと接続", $("wConfirm").textContent + " で接続します")) return;
-  toast("接続中…");
-  const r = await api("POST", "/api/owner/wifi", { ssid: $("wSsid").value, password: $("wPass").value, hidden: $("wHidden").checked, label: $("wLabel").value });
+  toast("接続しています。最大 1 分ほどかかります");
+  const r = await waiting($("wSubmit"), "接続中", () => api("POST", "/api/owner/wifi", { ssid: $("wSsid").value, password: $("wPass").value, hidden: $("wHidden").checked, label: $("wLabel").value }));
   toast(r.message); if (r.ok) { $("wifiForm").classList.add("hidden"); loadWifi(); }
 }); };
 function parseWifiQr(text) {
@@ -518,33 +532,67 @@ function btRow(name, hint, mac, onDone, known) { // 名前・状態の行・接�
   }
   return li;
 }
+// 操作の応答を待つ間、本体が今どの段階にいるかを 1 秒ごとに読んで show(段階, 押してからの秒) に渡す。
+// 段階が null なのは、準備中（進行中の自動再接続を止めている）か、読めなかったとき
+async function btWatch(show, fn) {
+  const t0 = Date.now(); let p = null, at = t0, done = false;
+  const render = () => { if (!done) show(p && { ...p, elapsed: p.elapsed + (Date.now() - at) / 1000 }, Math.floor((Date.now() - t0) / 1000)); };
+  let busy = false; // 応答が遅いときに読み取りを重ねない（古い応答で表示が戻る）
+  const poll = async () => {
+    if (busy || done) return; busy = true;
+    try { p = (await api("GET", "/api/owner/bt/progress")).progress; at = Date.now(); } catch (e) { /* 次の回で読む */ } finally { busy = false; }
+    render();
+  };
+  render(); const first = setTimeout(poll, 300), h = setInterval(poll, 1000);
+  try { return await fn(); } finally { done = true; clearTimeout(first); clearInterval(h); }
+}
+function btLeft(p) { return Math.max(1, Math.ceil(p.total - p.elapsed)); }
 async function btConnect(b, st, mac, wait) {
   if (btBusy) return false;
-  const t0 = Date.now(), tick = () => { b.textContent = "接続中… " + Math.floor((Date.now() - t0) / 1000) + " 秒"; };
-  btSetBusy(true, b); tick(); const h = setInterval(tick, 1000);
-  st.className = "sub"; st.textContent = wait;
+  btSetBusy(true, b); st.className = "sub";
+  const show = (p, sec) => {
+    b.textContent = "接続中… " + sec + " 秒";
+    st.textContent = !p || p.op !== "connect" ? wait
+      : p.phase === "pairing" ? "ペアリングしています。スピーカーをペアリングモードのままにしてください（あと最大 " + btLeft(p) + " 秒）"
+      : "スピーカーの応答を待っています（あと最大 " + btLeft(p) + " 秒）";
+  };
   try {
-    const x = await api("POST", "/api/owner/bt/connect", { mac });
+    const x = await btWatch(show, () => api("POST", "/api/owner/bt/connect", { mac }));
     st.className = x.ok ? "ok" : "notice"; st.textContent = x.ok ? "接続しました" : x.message;
     toast(x.ok ? (x.name ? x.name + " に" : "") + "接続しました" : "接続できませんでした");
     return x.ok;
   } catch (e) { st.className = "notice"; st.textContent = e.message; throw e; }
-  finally { clearInterval(h); b.textContent = "接続"; btSetBusy(false); }
+  finally { b.textContent = "接続"; btSetBusy(false); }
 }
 const BT_WAIT_NEW = "接続しています。初回はペアリングも行うので 10〜20 秒ほど（つながりにくいときは何度か試すので最大 1 分半）";
 const BT_WAIT_KNOWN = "接続しています。数秒〜15 秒ほど。つながらないときは自動でペアリングし直すので、スピーカーをペアリングモードにしてお待ちください（最大 2 分）";
 $("btScan").onclick = () => guard(async () => {
   if (btBusy) return;
-  const b = $("btScan"), ul = $("btList"), t0 = Date.now(), SEC = 12; // bt.scan() の既定秒数
-  const tick = () => { const left = SEC - Math.floor((Date.now() - t0) / 1000); b.textContent = left > 0 ? "スキャン中… 残り " + left + " 秒" : "スキャン中… まもなく"; };
-  ul.replaceChildren(el("li", "近くのスピーカーを探しています。ペアリングモードのままにしてください"));
-  btSetBusy(true, b); tick(); const h = setInterval(tick, 1000);
+  const b = $("btScan"), ul = $("btList"), SEC = 12; // bt.scan() の既定秒数
+  const box = el("div", null, { class: "grow" }), bar = el("progress", null, { max: SEC, value: 0 }), st = el("div", "スキャンを始めています", { class: "sub" });
+  box.append(el("div", "近くのスピーカーを探しています。ペアリングモードのままにしてください"), bar, st);
+  const li = el("li"); li.append(box); ul.replaceChildren(li);
+  // 残り秒は、本体が実際に探し始めてから数える（押した時刻からではない）
+  const show = (p, sec) => {
+    if (p && p.op === "scan" && p.phase === "scanning") {
+      const total = p.total || SEC, left = Math.max(0, Math.ceil(total - p.elapsed));
+      bar.max = total; bar.value = Math.min(total, p.elapsed);
+      b.textContent = left > 0 ? "スキャン中… 残り " + left + " 秒" : "スキャン中… まもなく";
+      st.textContent = left > 0 ? "あと " + left + " 秒ほどで結果が出ます" : "まもなく結果が出ます";
+    } else if (p && p.op === "scan") {
+      bar.value = bar.max; b.textContent = "スキャン中… まもなく"; st.textContent = "見つかった機器をまとめています";
+    } else {
+      b.textContent = "準備中… " + sec + " 秒";
+      st.textContent = p ? "進行中の接続処理を止めています。数秒で探し始めます" : "スキャンを始めています";
+    }
+  };
+  btSetBusy(true, b);
   try {
-    const r = await api("GET", "/api/owner/bt/scan"); ul.replaceChildren();
+    const r = await btWatch(show, () => api("GET", "/api/owner/bt/scan")); ul.replaceChildren();
     if (!r.devices.length) ul.append(el("li", "見つかりません。ペアリングモードを確認して、もう一度スキャンしてください"));
     for (const d of r.devices) ul.append(btRow(d.name, { wait: BT_WAIT_NEW }, d.mac, loadBt));
   } catch (e) { ul.replaceChildren(); throw e; }
-  finally { clearInterval(h); b.textContent = "スキャン"; btSetBusy(false); }
+  finally { b.textContent = "スキャン"; btSetBusy(false); }
 });
 function loadBt() { guard(async () => {
   const r = await api("GET", "/api/owner/bt"); const ul = $("btKnown"); ul.replaceChildren();
@@ -569,9 +617,9 @@ $("adapterSel").onchange = () => guard(async () => { await api("PATCH", "/api/ow
 $("authSave").onclick = () => guard(async () => { const a = $("authRaw").dataset.adapter; if (!a) return; await api("POST", "/api/owner/source/auth", { adapter: a, raw: $("authRaw").value }); $("authRaw").value = ""; toast("登録しました"); loadSrc(); });
 $("authTest").onclick = () => guard(async () => {
   const a = $("authRaw").dataset.adapter, b = $("authTest"), out = $("authTestResult"); if (!a) return;
-  b.disabled = true; b.textContent = "確認中…"; out.className = "sub"; out.textContent = "";
-  try { const r = await api("POST", "/api/owner/source/auth/test", { adapter: a }); out.className = r.ok ? "ok" : "notice"; out.textContent = r.message; }
-  finally { b.disabled = false; b.textContent = "接続テスト"; }
+  out.className = "sub"; out.textContent = "音源に問い合わせています";
+  try { const r = await waiting(b, "確認中", () => api("POST", "/api/owner/source/auth/test", { adapter: a })); out.className = r.ok ? "ok" : "notice"; out.textContent = r.message; }
+  catch (e) { out.textContent = ""; throw e; }
 });
 $("authDel").onclick = () => guard(async () => { const a = $("authRaw").dataset.adapter; if (!a || !armed($("authDel"), "もう一度押すと削除")) return; await api("DELETE", "/api/owner/source/auth", { adapter: a }); loadSrc(); });
 $("updateNow").onclick = () => guard(async () => { const r = await api("POST", "/api/owner/update"); toast(r.ok ? "更新を開始しました" : "更新を開始できません"); });
@@ -590,6 +638,7 @@ function upBusy(st) { return st.state === "requested" || st.state === "running";
 function showUpgrade(r) {
   const st = r.status || {};
   $("upInfo").textContent = "現在のバージョン v" + r.current;
+  $("upMsg").className = "notice";
   $("upMsg").textContent = !r.supported ? "この端末ではソフトウェア更新を使えません"
     : st.state && st.state !== "idle" ? (UP_LABEL[st.state] || st.state) + ": " + (st.message || "") : "";
   $("upCheck").disabled = !r.supported || upBusy(st);
@@ -612,14 +661,22 @@ function watchUpgrade() {
     }
   }, 4000);
 }
+// 結果も失敗も、すぐ消えるトーストではなく見出しの下に残す（確認は最大 10 秒ほど）
 $("upCheck").onclick = () => guard(async () => {
-  $("upCheck").disabled = true;
+  const msg = $("upMsg"); msg.className = "sub"; msg.textContent = "新しいバージョンを問い合わせています（最大 10 秒ほど）";
+  $("upNew").classList.add("hidden");
   try {
-    const r = await api("POST", "/api/owner/upgrade/check");
+    const r = await waiting($("upCheck"), "確認中", () => api("POST", "/api/owner/upgrade/check"));
     $("upNew").classList.toggle("hidden", !r.available);
-    if (r.available) { $("upNewTitle").textContent = "v" + r.latest + " があります"; $("upNotes").textContent = r.notes || "（説明はありません）"; }
-    else toast(r.latest ? "最新です（v" + r.current + "）" : "公開されているバージョンはまだありません");
-  } finally { $("upCheck").disabled = false; }
+    if (r.available) {
+      $("upNewTitle").textContent = "v" + r.latest + " があります"; $("upNotes").textContent = r.notes || "（説明はありません）";
+      msg.className = "ok"; msg.textContent = "新しいバージョンがあります。下の「アップグレード」で更新できます";
+      $("upNew").scrollIntoView({ block: "nearest" });
+    } else { msg.className = "ok"; msg.textContent = r.latest ? "最新です（v" + r.current + "）" : "公開されているバージョンはまだありません"; }
+  } catch (e) {
+    msg.className = "notice"; msg.textContent = "確認できませんでした: " + e.message + "。少し待ってから、もう一度お試しください";
+    throw e;
+  }
 });
 $("upGo").onclick = () => guard(async () => {
   if (!armed($("upGo"), "もう一度押すと開始", "更新中は音楽が数分止まります。終わったら PIN を入れ直してください")) return;

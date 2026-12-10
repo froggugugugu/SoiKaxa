@@ -577,6 +577,18 @@ def test_owner_bluetooth(env):
     assert client.post("/api/owner/bt/connect", json={"mac": "nope"}, headers=h).status_code == 422
 
 
+def test_owner_bluetooth_progress(env):
+    """スキャン・接続を待つ間に画面が読む。何もしていなければ null。オーナーだけが読める。"""
+    client, ctx, *_ = env
+    assert client.get("/api/owner/bt/progress").status_code in (401, 403)
+    login(client)
+    assert client.get("/api/owner/bt/progress").json() == {"progress": None}
+    with ctx.bt._owner_op("scan"):
+        ctx.bt._phase("scanning", 12.0)
+        p = client.get("/api/owner/bt/progress").json()["progress"]
+    assert p["op"] == "scan" and p["phase"] == "scanning" and p["total"] == 12.0 and p["elapsed"] >= 0
+
+
 def test_known_speakers_dedupe_order_limit_and_autoplay(env):
     from soikaxa.config import LastPlaylist, Speaker
 
