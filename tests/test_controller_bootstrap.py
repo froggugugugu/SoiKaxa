@@ -16,6 +16,7 @@ from soikaxa.lcd.controller import (
     CAL_TIMEOUT_SEC,
     LIST_ADDED_SEC,
     MSG_NO_SPEAKER,
+    VOLUME_SHOWN_SEC,
     CoverLoader,
     LcdController,
 )
@@ -434,6 +435,12 @@ def test_on_gesture_list_button(rt):
         def cycle_mode(self):
             toggled.append(1)
 
+        def volume_step_at(self, pos):
+            return 0
+
+        def show_volume(self):
+            raise AssertionError
+
     lcd = Lcd()
     bootstrap.on_gesture(rt, Gesture.TAP, lambda: None, pos=(430, 270), lcd=lcd)
     bootstrap.on_gesture(rt, Gesture.TOGGLE, lambda: None, pos=(430, 270), lcd=lcd)
@@ -442,6 +449,46 @@ def test_on_gesture_list_button(rt):
     assert toggled == [1, 1] and not rt.service.status().paused
     bootstrap.on_gesture(rt, Gesture.TOGGLE, lambda: None, pos=(20, 20), lcd=lcd)
     assert rt.service.status().paused
+
+
+def test_on_gesture_volume_buttons(rt):
+    """LCD の隅の音量ボタン: 5 ずつ変えて保存し、再生/停止・曲送りにはしない。0〜100 で止まる。"""
+    _music(rt, n=2)
+    rt.service.select_playlist("Mix", "local")
+    rt.service.set_volume(60)
+    shown = []
+
+    class Lcd:
+        def hits_mode_button(self, pos):
+            return False
+
+        def cycle_mode(self):
+            raise AssertionError
+
+        def volume_step_at(self, pos):
+            return {(5, 5): 1, (5, 315): -1}.get(pos, 0)
+
+        def show_volume(self):
+            shown.append(rt.service.status().volume)
+
+    lcd = Lcd()
+    bootstrap.on_gesture(rt, Gesture.TAP, lambda: None, pos=(5, 5), lcd=lcd)
+    bootstrap.on_gesture(rt, Gesture.TOGGLE, lambda: None, pos=(5, 5), lcd=lcd)
+    assert shown == [65, 70] and rt.store.load().volume == 70
+    bootstrap.on_gesture(rt, Gesture.TAP, lambda: None, pos=(5, 315), lcd=lcd)
+    assert shown[-1] == 65 and not rt.service.status().paused
+    title = rt.service.status().now.title
+    bootstrap.on_gesture(rt, Gesture.NEXT, lambda: None, pos=(5, 5), lcd=lcd)  # 押し続けても曲は送らない
+    assert rt.service.status().now.title == title and len(shown) == 3
+    rt.service.set_volume(98)
+    bootstrap.on_gesture(rt, Gesture.TAP, lambda: None, pos=(5, 5), lcd=lcd)
+    assert rt.store.load().volume == 100
+    rt.service.set_volume(3)
+    bootstrap.on_gesture(rt, Gesture.TAP, lambda: None, pos=(5, 315), lcd=lcd)
+    assert rt.store.load().volume == 0
+    done = []
+    bootstrap.on_gesture(rt, Gesture.SETUP_QR, lambda: done.append(1), pos=(5, 5), lcd=lcd)
+    assert done == [1]  # 10 秒長押しはどこでも設定用 QR
 
 
 def test_on_gesture_routes(rt):
@@ -540,6 +587,32 @@ def test_list_button_hit_area(lcd):
     assert not c.hits_mode_button(((x0 + x1) // 2, (y0 + y1) // 2))  # ボタンが出ていない画面では押せない
 
 
+def test_volume_buttons_hit_area_and_bar(lcd):
+    """音量ボタンは通常画面の左上（＋）と左下（−）。押した直後の 2 秒だけ音量のバーを出す。"""
+    c, svc, fb, jobs, clock = _playing(lcd)
+    assert c.volume_step_at((5, 5)) == 0  # まだ通常画面を描いていない
+    c.render_once()
+    assert c.volume_step_at((5, 5)) == 1 and c.volume_step_at((5, 315)) == -1
+    assert c.volume_step_at((120, 160)) == 0 and c.volume_step_at(None) == 0
+    assert c.view()[1].volume is None
+    svc.set_volume(40)
+    c.show_volume()
+    assert c.view()[1].volume == 40
+    c.tick()
+    px = (screens.VOLUME_BAR[3] - 2) * fb.width * 2  # 左端・バーの下のほうの画素（RGB565）
+    shown = fb.path.read_bytes()[px : px + 2]
+    clock.t += VOLUME_SHOWN_SEC + 0.1
+    assert c._volume_drawn and not c._dirty.is_set()
+    c.tick()  # 期限が来たら、定期描画を待たずに描き直して消す
+    assert not c._volume_drawn and c.view()[1].volume is None
+    assert fb.path.read_bytes()[px : px + 2] != shown
+    c.show_volume()
+    c.show_setup_qr()
+    c.render_once()
+    assert c.volume_step_at((5, 5)) == 0  # ボタンが出ていない画面では押せない
+    assert not c._volume_drawn  # ほかの画面に移ったら、バーを消すための描き直しを続けない
+
+
 def test_added_list_returns_to_chosen_mode(lcd):
     c, svc, fb, jobs, clock = _playing(lcd)
     c.cycle_mode()
@@ -608,6 +681,12 @@ def test_on_touch_routes_to_calibration_and_saves(rt):
 
         def hits_mode_button(self, pos):
             return False
+
+        def volume_step_at(self, pos):
+            return 0
+
+        def show_volume(self):
+            raise AssertionError
 
         def cycle_mode(self):
             pass
