@@ -9,8 +9,8 @@
 
 | 項目 | 内容 |
 | ---- | ---- |
-| 最終更新 | 2026-12-27（LCD の音量ボタン。未リリース） |
-| ブランチ | `feat/lcd-volume-buttons`（`main` = v0.5.0 から分岐。未 push） |
+| 最終更新 | 2026-12-27（v0.6.0 リリース） |
+| ブランチ | `main`（v0.6.0） |
 | 起動コマンド | `SOIKAXA_DATA_DIR=$PWD/.data SOIKAXA_FAKE=1 SOIKAXA_HTTP_PORT=8080 SOIKAXA_HTTP_HOST=127.0.0.1 uv run python -m soikaxa.daemon` |
 | スモークテスト | `uv run pytest` → 期待: 358 passed |
 | 既知の壊れている箇所 | なし（実機の未確認は下表の R 項目） |
@@ -60,7 +60,7 @@ U = 開発 PC で検証済み（pytest + フェイク起動の HTTP スモーク
 
 ## 4. セッションログ（新しいものを上に）
 
-### 2026-12-27 — LCD の隅に音量ボタン
+### 2026-12-27 — v0.6.0 リリース（LCD の隅に音量ボタン）
 
 - **やったこと**: 再生中画面の左上の隅（＋）・左下の隅（−）に音量ボタン。絵は辺 28px の三角、押せる範囲は 56px 四方。1 回で 5、押した直後の 2 秒だけ左端にバー。オーナー画面のスライダーは 5 秒ごとの更新で本体の変更を映す。タッチ処理の例外で受信スレッドが止まらないようにした
 - **検証**: `uv run pytest` → 358 passed / ruff 0 / mypy 0 / `check_deps.py` 0 / code-reviewer・verifier の指摘 6 件を対応
