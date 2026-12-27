@@ -204,7 +204,10 @@ class EvdevTouchSource:  # pragma: no cover - 実機（evdev）でのみ動く
     def _emit(self, r: TouchResult | None) -> None:
         if r:
             log.info("touch %s raw=%s screen=%s", r[0].value, r[2], r[1])  # 位置合わせの確認用
-            self.on_touch(*r)
+            try:
+                self.on_touch(*r)
+            except Exception:
+                log.exception("touch %s failed", r[0].value)  # 受信スレッドは止めない
 
     def _events(self) -> None:
         import evdev

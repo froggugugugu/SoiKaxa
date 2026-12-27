@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 from .qr import make_qr
 from .record import DIAMETER, record_disc
-from .theme import BG, CYAN, FG, HEIGHT, MAGENTA, MUTED, WIDTH, Font, font
+from .theme import BG, CYAN, FG, GROOVE, HEIGHT, MAGENTA, MUTED, WIDTH, Font, font
 
 RECORD_MARGIN = 20  # レコードの左・右（右列との間）・下の余白
 RECORD_XY = (RECORD_MARGIN, HEIGHT - DIAMETER - RECORD_MARGIN)  # 上に空いた所へ時刻を出す
@@ -40,6 +40,12 @@ SEGMENTS = {
 LIST_BOX = (0, 0, 230, HEIGHT)  # リスト表示で使う左側の領域（レコードの場所を含む）
 MODE_BUTTON = (388, 230, 476, 308)  # QR の右。左側の表示モードを切り替えるボタン（枠 = タップ領域）
 MODE_LABELS = {"disc": "レコード", "list": "リスト", "auto": "自動"}
+# 音量ボタン: 左上の隅が ＋、左下の隅が −。絵は小さな三角だけにして、押せる範囲は広く取る
+VOLUME_CORNER = 28  # 三角の辺。リストの見出し・時刻・レコードに当たらない大きさ
+VOLUME_TAP = 56  # 押せる範囲（隅からの正方形の辺）
+VOLUME_UP = (0, 0, VOLUME_TAP, VOLUME_TAP)
+VOLUME_DOWN = (0, HEIGHT - VOLUME_TAP, VOLUME_TAP, HEIGHT)
+VOLUME_BAR = (0, VOLUME_CORNER + 8, 2, HEIGHT - VOLUME_CORNER - 9)  # 押した直後だけ出す、左端の細いバー
 TOP_Y = 14  # 画面上端の書き出し。リストの見出し「次に流れる曲」と再生中の右列で共通
 MARQUEE_PAUSE_SEC = 4.0  # 先頭を見せて止まる時間
 MARQUEE_SPEED = 20.0  # px/秒（8 FPS で 1 コマ 2〜3px。速いと読みにくい）
@@ -95,6 +101,7 @@ class NowPlayingView:
     queue_rows: tuple[QueueRow, ...] | None = None  # None ならレコード、あれば左側に次の曲のリスト
     mode: str = "disc"  # ボタンで選んだ表示モード: disc / list / auto
     clock: str = ""  # レコード表示の左上に出す時刻（"21:05"）。時刻が合っていない間は空
+    volume: int | None = None  # 音量ボタンを押した直後だけ値が入り、左端にバーを出す（0〜100）
     title_offset: int = 0  # 長い曲名を流している途中の位置（px）
     artist_offset: int = 0
 
@@ -245,6 +252,7 @@ def render_now_playing(view: NowPlayingView, disc: Image.Image | None = None) ->
         # 読んでから専用ブラウザが開くまで 5〜6 秒かかり、その間カメラ画面のままなので何度も読み直されがち
         d.text((x + 150, ty + 34), "5 秒待つ", font=font(14), fill=MUTED)
     _draw_mode_button(d, view.mode)
+    _draw_volume(d, view.volume)  # 最後に描く（リスト 5 行目の強調枠の角は三角で欠ける）
     return img
 
 
@@ -297,6 +305,34 @@ def draw_clock(d: ImageDraw.ImageDraw, text: str, center: tuple[int, int]) -> No
             for name, shape in shapes.items():
                 d.polygon(shape, fill=CYAN if name in lit else CLOCK_OFF)
         x += cw + CLOCK_GAP
+
+
+def volume_step_at(pos: tuple[int, int] | None) -> int:
+    """触れた位置が音量ボタンなら +1（上げる）/ -1（下げる）、それ以外は 0。"""
+    if pos is None:
+        return 0
+    for (x0, y0, x1, y1), step in ((VOLUME_UP, 1), (VOLUME_DOWN, -1)):
+        if x0 <= pos[0] < x1 and y0 <= pos[1] < y1:
+            return step
+    return 0
+
+
+def _draw_volume(d: ImageDraw.ImageDraw, volume: int | None) -> None:
+    """左上と左下の隅に、目立たない三角（＋ / −）。volume があれば左端に今の音量のバー。"""
+    n, bottom = VOLUME_CORNER, HEIGHT - 1
+    d.polygon([(0, 0), (n, 0), (0, n)], fill=GROOVE)
+    d.polygon([(0, bottom), (n, bottom), (0, bottom - n)], fill=GROOVE)
+    c, r = 8, 4  # 記号の中心（隅から）と腕の長さ
+    d.line((c - r, c, c + r, c), fill=MUTED, width=2)
+    d.line((c, c - r, c, c + r), fill=MUTED, width=2)
+    d.line((c - r, bottom - c, c + r, bottom - c), fill=MUTED, width=2)
+    if volume is None:
+        return
+    x0, y0, x1, y1 = VOLUME_BAR
+    d.rectangle(VOLUME_BAR, fill=GROOVE)
+    if volume > 0:
+        top = y1 - round((y1 - y0) * min(100, volume) / 100)
+        d.rectangle([x0, top, x1, y1], fill=CYAN)
 
 
 def _draw_mode_button(d: ImageDraw.ImageDraw, mode: str) -> None:

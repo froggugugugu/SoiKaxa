@@ -36,6 +36,7 @@ log = logging.getLogger("soikaxa")
 
 POLL_SEC = 15.0  # スピーカーの確認間隔
 NET_EVERY = 2  # 上流とヘルスチェックの確認は POLL_SEC × NET_EVERY ごと
+VOLUME_STEP = 5  # LCD の音量ボタン 1 回で変わる量
 MSG_CAPTIVE = "この Wi-Fi は同意が必要。テザリングへ"
 
 
@@ -165,8 +166,12 @@ def load_touch_cal(store: SettingsStore) -> TouchCal:
 
 
 class ModeButton(Protocol):
+    """LCD に出しているボタン（表示切替と音量）。"""
+
     def hits_mode_button(self, pos: tuple[int, int] | None) -> bool: ...
     def cycle_mode(self) -> None: ...
+    def volume_step_at(self, pos: tuple[int, int] | None) -> int: ...
+    def show_volume(self) -> None: ...
 
 
 class TouchScreen(ModeButton, Protocol):
@@ -205,7 +210,14 @@ def on_gesture(
     pos: tuple[int, int] | None = None,
     lcd: ModeButton | None = None,
 ) -> None:
-    if gesture in (Gesture.TAP, Gesture.TOGGLE) and lcd is not None and lcd.hits_mode_button(pos):
+    step = lcd.volume_step_at(pos) if lcd is not None else 0
+    if step and lcd is not None and gesture in (Gesture.TAP, Gesture.TOGGLE):
+        # 音量ボタン（左上 ＋ / 左下 −）。オーナー画面の音量と同じ値を動かす
+        rt.service.set_volume(rt.service.status().volume + step * VOLUME_STEP)
+        lcd.show_volume()
+    elif step and gesture == Gesture.NEXT:
+        return  # 音量ボタンを押し続けても曲は送らない
+    elif gesture in (Gesture.TAP, Gesture.TOGGLE) and lcd is not None and lcd.hits_mode_button(pos):
         lcd.cycle_mode()  # ボタンは軽いタップでも押せる。再生/停止にはしない
     elif gesture == Gesture.TAP:
         return  # ボタン以外の軽いタップは誤タッチとして無視

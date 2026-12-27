@@ -216,6 +216,36 @@ def test_now_playing_with_queue_rows_replaces_record():
     assert theme.MAGENTA in colors  # 追加された曲を強調
 
 
+def test_volume_corners_and_bar(monkeypatch):
+    """左上・左下の隅に小さな三角。左側の表示（時刻・レコード・リストの文字）には重ならない。"""
+    qr = "WIFI:T:WPA;S:x;P:y;;"
+    base = screens.NowPlayingView(title="曲", guest_qr=qr, clock="21:05")
+    rows = tuple(screens.QueueRow(f"曲{i}", "歌手") for i in range(5))
+    views = (base, replace(base, queue_rows=rows, mode="list"))
+    n = screens.VOLUME_CORNER
+    inside = [(x, y) for x in range(n) for y in range(n - x)]  # 左上の三角。左下は上下を返す
+    for view in views:
+        img = screens.render_now_playing(view)
+        assert img.getpixel((2, 2)) == theme.GROOVE and img.getpixel((2, 317)) == theme.GROOVE
+        assert {img.getpixel(p) for p in inside} == {theme.GROOVE, theme.MUTED}  # 三角と記号
+        assert {img.getpixel((x, 319 - y)) for x, y in inside} == {theme.GROOVE, theme.MUTED}
+        assert img.getpixel((1, 160)) == theme.BG  # ふだんはバーを出さない
+    bar = screens.render_now_playing(replace(base, volume=50))
+    x0, y0, x1, y1 = screens.VOLUME_BAR
+    assert bar.getpixel((1, y1 - 2)) == theme.CYAN and bar.getpixel((1, y0 + 2)) == theme.GROOVE
+    assert screens.render_now_playing(replace(base, volume=0)).getpixel((1, y1 - 1)) == theme.GROOVE
+    assert screens.render_now_playing(replace(base, volume=100)).getpixel((1, y0)) == theme.CYAN
+    assert screens.volume_step_at((0, 0)) == 1 and screens.volume_step_at((55, 55)) == 1
+    assert screens.volume_step_at((56, 10)) == 0 and screens.volume_step_at((10, 264)) == -1
+    assert screens.VOLUME_TAP >= 44 and screens.volume_step_at(None) == 0
+    # 三角を描かなければ、その場所は背景のまま = 見出し・時刻・レコード・行の文字が三角の下に隠れていない
+    monkeypatch.setattr(screens, "_draw_volume", lambda d, volume: None)
+    for view in views:
+        img = screens.render_now_playing(view)
+        assert {img.getpixel(p) for p in inside} == {theme.BG}
+        assert {img.getpixel((x, 319 - y)) for x, y in inside} == {theme.BG}
+
+
 def test_mode_button_and_icon_follow_mode():
     base = screens.NowPlayingView(title="曲", guest_qr="WIFI:T:WPA;S:x;P:y;;")
     box = screens.MODE_BUTTON

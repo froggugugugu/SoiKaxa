@@ -38,6 +38,7 @@ from .screens import (
     render_setup,
     render_setup_full,
     render_strip,
+    volume_step_at,
 )
 from .theme import FG
 
@@ -53,6 +54,7 @@ LIST_ADDED_SEC = 10.0
 # タッチの位置合わせ: 放置したら元の画面に戻る。完了の表示は少しだけ出す
 CAL_TIMEOUT_SEC = 60.0
 CAL_DONE_SEC = 3.0
+VOLUME_SHOWN_SEC = 2.0  # 音量ボタンを押したあと、音量のバーを出しておく時間
 FPS = 8
 MSG_NO_SPEAKER = "スピーカーが見つかりません"
 # 本体に時計の電池はない。起動後にネットで時刻を合わせると systemd-timesyncd がこのファイルを作る
@@ -139,6 +141,8 @@ class LcdController:
         self._cal_done_until = 0.0
         self.calibration_message = ""
         self._mode = "disc"  # ボタンで選んだ表示モード
+        self._volume_until = 0.0  # 音量ボタンを押した直後、この時刻まで音量のバーを出す
+        self._volume_drawn = False  # 画面に音量のバーが出ているか（期限が来たら描き直して消す）
         self._cycle_start = clock()  # 自動モードの起点（レコードから始める）
         self._added_until = 0.0
         self._highlight: str | None = None
@@ -200,6 +204,7 @@ class LcdController:
             queue_rows=rows,
             mode=self._mode,
             clock=f"{wall:%H:%M}" if wall else "",
+            volume=st.volume if self.clock() < self._volume_until else None,
         )
         self._set_line(TITLE, view.title, FG)
         self._set_line(ARTIST, *artist_line(view))
@@ -292,10 +297,22 @@ class LcdController:
         x0, y0, x1, y1 = MODE_BUTTON
         return x0 <= pos[0] <= x1 and y0 <= pos[1] <= y1
 
+    def volume_step_at(self, pos: tuple[int, int] | None) -> int:
+        """触れた位置が音量ボタンなら +1 / -1、それ以外は 0。ボタンを出している画面（通常画面）のときだけ。"""
+        if self._last_screen != "now" or self._setup_active:
+            return 0
+        return volume_step_at(pos)
+
+    def show_volume(self) -> None:
+        """音量を変えた直後に呼ぶ。左端のバーをしばらく出す。"""
+        self._volume_until = self.clock() + VOLUME_SHOWN_SEC
+        self.invalidate()
+
     def compose(self) -> tuple[str, Image.Image]:
         """現在の状態に対応する (画面名, 画像) を返す。"""
         name, now_view = self.view()
         qr, code = self.qr_payload(), self.setup_code()
+        self._volume_drawn = False  # 通常画面以外ではバーを出さない（残すと毎コマ描き直してしまう）
         if name == "setup_full":
             return name, render_setup_full(qr, code=code)
         if name == "calibrate":
@@ -310,6 +327,7 @@ class LcdController:
             message = self.error_message or self.svc.status().notice or "エラー"
             return name, render_error(message, qr, code)
         assert now_view is not None
+        self._volume_drawn = now_view.volume is not None
         self._showing_list = now_view.queue_rows is not None
         self._ensure_frames(self.svc.status().now)
         return name, render_now_playing(now_view, self._disc)
@@ -356,6 +374,8 @@ class LcdController:
         elif showing_setup:
             self._dirty.clear()  # 表示中は静止画のまま（描き直さない）
             return
+        if self._volume_drawn and self.clock() >= self._volume_until:
+            self._dirty.set()  # 音量のバーを消す（次の定期描画を待たない）
         if self._dirty.is_set():
             self._dirty.clear()
             self.render_once()

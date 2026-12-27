@@ -222,7 +222,7 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-let csrf = null, statusCache = null;
+let csrf = null, statusCache = null, volTouched = 0;
 
 function el(tag, text, attrs) {
   const e = document.createElement(tag);
@@ -256,6 +256,8 @@ async function refresh() {
     $("nowTitle").textContent = s.now ? s.now.title : "待機中";
     $("nowSub").textContent = s.now ? [s.now.artist, fmt(s.position) + " / " + fmt(s.duration), s.paused ? "一時停止" : ""].filter(Boolean).join("  ") : "";
     $("notice").textContent = s.notice || "";
+    // 本体の音量ボタンで変わった値をスライダーに映す（動かしている最中は上書きしない）
+    if (Date.now() - volTouched > 3000) { $("vol").value = s.volume; $("volVal").textContent = s.volume; }
     $("disc").classList.toggle("spin", !!s.now && !s.paused);
     const up = $("upcoming"); up.replaceChildren();
     if (!s.upcoming.length) up.append(el("li", "—"));
@@ -441,7 +443,8 @@ async function loadQueue() {
     li.append(btn("削除", () => guard(async () => { await api("DELETE", "/api/owner/queue/" + it.item_id); loadQueue(); refresh(); }), "warn")); ul.append(li); });
 }
 document.querySelectorAll("[data-act]").forEach((b) => b.onclick = () => guard(async () => { await api("POST", "/api/owner/control", { action: b.dataset.act }); refresh(); }));
-$("vol").onchange = () => guard(async () => { await api("POST", "/api/owner/volume", { volume: +$("vol").value }); $("volVal").textContent = $("vol").value; });
+$("vol").oninput = () => { volTouched = Date.now(); $("volVal").textContent = $("vol").value; };
+$("vol").onchange = () => guard(async () => { volTouched = Date.now(); await api("POST", "/api/owner/volume", { volume: +$("vol").value }); $("volVal").textContent = $("vol").value; });
 
 // Wi-Fi
 function showWifiForm(ssid, hidden, password) {
